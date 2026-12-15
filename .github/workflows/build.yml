@@ -49,8 +49,8 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: vcpkg-bincache
-          key: vcpkg-${{ env.VCPKG_COMMIT }}-${{ hashFiles('vcpkg.json') }}
-          restore-keys: vcpkg-${{ env.VCPKG_COMMIT }}-
+          key: vcpkg-v2-${{ env.VCPKG_COMMIT }}-${{ hashFiles('vcpkg.json') }}
+          restore-keys: vcpkg-v2-${{ env.VCPKG_COMMIT }}-
 
       - name: CommonLib commit
         id: clib
@@ -124,11 +124,11 @@ jobs:
 
       # (saved even when the build fails, so the next run doesn't build vcpkg's packages and CommonLib again)
       - name: Save vcpkg binary cache
-        if: always() && steps.vcache.outputs.cache-hit != 'true'
+        if: always() && steps.vcache.outputs.cache-hit != 'true' && steps.configure.outcome == 'success'
         uses: actions/cache/save@v4
         with:
           path: vcpkg-bincache
-          key: vcpkg-${{ env.VCPKG_COMMIT }}-${{ hashFiles('vcpkg.json') }}
+          key: vcpkg-v2-${{ env.VCPKG_COMMIT }}-${{ hashFiles('vcpkg.json') }}
       - name: Save build folder
         if: always() && steps.configure.outcome == 'success'
         uses: actions/cache/save@v4
