@@ -349,6 +349,15 @@ namespace hm
 		m.Play(CB, H(0, .5), t, 3, .36, O(.05, 1.6, 0, .5, 0, true));
 		m.Play(TK, 55.0, t, 2.2, .7, O(.004, .4, 0, .4));
 	}
+	void Band::Swell(Mixer& m, const ht::Song& s, double t)
+	{
+		auto      H = [&](double st, double oct) { return s.root * oct * std::pow(2.0, st / 12); };
+		const int g[4] = { 0, 7, 12, 19 };
+		for (int i = 0; i < 4; ++i) {
+			m.Play(HP, H(g[i], 2), t + i * .055, 1.6, .11, O(.002, .45, -.3 + i * .2, .7));
+		}
+		m.Play(BL, H(24, 1), t + .22, 2.0, .05, O(.004, .7, .2, .8));
+	}
 	void Band::Tom(Mixer& m, double t, double f, double v, double dec)
 	{
 		m.Tone(Mixer::Wave::Sine, f, t, dec, v, .15, f * .45);

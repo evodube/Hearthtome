@@ -20,6 +20,7 @@ add_commonlibsse_plugin(${PROJECT_NAME}
     USE_ADDRESS_LIBRARY
     SOURCES src/plugin/main.cpp src/plugin/Config.cpp src/plugin/Overlay.cpp src/plugin/Scene.cpp src/plugin/Rite.cpp src/plugin/Tome.cpp
             src/plugin/Audio.cpp src/plugin/Menu.cpp src/plugin/SteamOverlay.cpp src/plugin/Render3D.cpp src/plugin/Ui.cpp src/plugin/Lang.cpp
+            src/plugin/Scorch.cpp src/plugin/Inspire.cpp
             src/sim/Rite.cpp src/music/Mixer.cpp src/music/Band.cpp)
 
 target_include_directories(${PROJECT_NAME} PRIVATE src/plugin extern/SKSEMenuFramework extern)

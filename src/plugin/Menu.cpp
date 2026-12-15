@@ -63,6 +63,8 @@ namespace Menu
 				Audio::ApplyVolumes();
 			}
 			Hint("The notes you play as you speak each rune.");
+			Changed(UI::SliderFloat(L("Game sound").c_str(), &v.gameVolume, 0.0f, 100.0f, "%.0f%%"));
+			Hint("The game's own sound (music, wind, voices) while the rite is open. 0: silent, only the rite.");
 
 			UI::SeparatorText(L("Instruments").c_str());
 			{
@@ -92,8 +94,19 @@ namespace Menu
 			Hint("The difficulty a tome's menu starts on (you can change it there).");
 			Changed(UI::SliderFloat(L("Timing offset").c_str(), &v.offsetMs, -250.0f, 250.0f, "%+.0f ms"));
 			Hint("The same offset as Calibrate in the tome's menu. Raise it if your presses count as late, lower it if they count as early.");
+			Changed(UI::SliderFloat(L("Timing forgiveness").c_str(), &v.timingWindow, 100.0f, 150.0f, "%.0f%%"));
+			Hint("How wide the timing windows are: 100% as the difficulty sets them, up to half as wide again.");
+			{
+				int keep = v.keepOnFail ? 1 : 0;
+				Choice(N_("A failed rite"), keep, { N_("Destroys the tome"), N_("Scorches it (a day's wait)") });
+				v.keepOnFail = keep == 1;
+			}
+			Hint("Scorched: the tome is kept, and you can read it again a day later.");
 			Changed(UI::SliderFloat(L("Skill experience").c_str(), &v.xp, 0.0f, 5.0f, "x%.2f"));
 			Hint("The school's experience for learning a tome by the rite (by the tome, the grade and the difficulty), times this. 0: none.");
+			Changed(UI::Checkbox(L("Inspired").c_str(), &v.inspire));
+			Hint("A learned rite leaves you Inspired: your Magicka regenerates faster, more the better the grade.");
+			Changed(UI::SliderFloat(L("Inspired for").c_str(), &v.inspireMinutes, 1.0f, 60.0f, "%.0f min"));
 
 			UI::SeparatorText(L("Controls and look").c_str());
 			Changed(UI::SliderFloat(L("Mouse speed").c_str(), &v.mouseSpeed, 0.2f, 3.0f, "%.2f"));
@@ -115,6 +128,14 @@ namespace Menu
 			Choice(N_("The hall's light"), v.light, { N_("The game's hour"), N_("Always day"), N_("Always night") });
 			Changed(UI::SliderFloat(L("Glow").c_str(), &v.glow, 0.0f, 2.0f, "%.2f"));
 			Hint("How much the windows' light blooms.");
+			Changed(UI::Checkbox(L("Intro and outro").c_str(), &v.intro));
+			Hint("The tome opening and the count-in before the song, and the fade back to the world after.");
+
+			UI::SeparatorText(L("Accessibility").c_str());
+			Choice(N_("Rune colours"), v.laneColors, { N_("The school's colour"), N_("A colour for each lane") });
+			Hint("A colour for each lane: four colours told apart with colour blindness.");
+			Changed(UI::Checkbox(L("Reduce flashing").c_str(), &v.reduceFlash));
+			Hint("No beat pulse, shaking or bursts of light.");
 
 			UI::SeparatorText(L("Language").c_str());
 			{

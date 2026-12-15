@@ -6,10 +6,12 @@
 #include "../sim/Rite.h"
 #include "Audio.h"
 #include "Config.h"
+#include "Inspire.h"
 #include "Lang.h"
 #include "Overlay.h"
 #include "Render3D.h"
 #include "Scene.h"
+#include "Scorch.h"
 #include "SteamOverlay.h"
 #include "Ui.h"
 
@@ -45,6 +47,8 @@ namespace Rite
 		RE::ActorValue  g_av = RE::ActorValue::kAlteration;
 		int             g_school = 0, g_tier = 0, g_skill = 0, g_diff = 1;
 		bool            g_used = false;
+		bool            g_keep = false;   // this rite's tome is scorched, not lost, if it fails (the setting as it began)
+		int             g_inspire = 0;    // Inspired's strength (%), given once the rite's closed
 
 		// the rite and its music
 		ht::Rite                  g_rite;
@@ -59,13 +63,28 @@ namespace Rite
 		double                    g_resultAt = 0.0;
 
 		// what's drawn
-		double g_sf = 0.0, g_shake = 0.0;
+		double g_sf = 0.0, g_shake = 0.0, g_pulse = 0.0;
 		float  g_gflash[4]{};
 		struct Part
 		{
 			double x, y, vx, vy, life, t, s;
+			int    l = -1;  // its lane (its colour, with a colour for each lane)
 		};
 		std::vector<Part> g_parts;
+		struct Ring  // a ring of light spreading: from a gate on a perfect rune (l its lane), or from the ring (l -2) on a chain's tenth
+		{
+			double x, y, t;
+			int    l;
+		};
+		std::vector<Ring> g_rings;
+		double            g_chainAt = -10.0;  // when the chain last reached another ten (its number shown), and it
+		int               g_chainN = 0;
+		double            g_missDim = 0.0;    // runes missed in a row: the edges darken
+		// the intro (the tome opening, the count-in) and the outro (the fade to black before the world comes back)
+		constexpr double  kIntro = 2.4, kOutro = 0.45;
+		bool              g_intro = false;
+		double            g_outro = -1.0;
+		bool Calm() { return Config::Get().reduceFlash; }
 		struct Floaty
 		{
 			int         l;
@@ -186,10 +205,17 @@ namespace Rite
 			g_ct.reset();
 			g_phase = Phase::Idle;
 			g_paused = false;
+			g_outro = -1.0;
 			Overlay::SetPadLanes(false);
 			Scene::Close();
 			if (g_used) {
 				Tome::RefreshMenus();  // (the inventory under it shown again without the tome)
+			}
+			if (g_inspire > 0) {  // (cast once the world's back)
+				const int   pct = g_inspire;
+				const float mins = Config::Get().inspireMinutes;
+				SKSE::GetTaskInterface()->AddTask([pct, mins] { Inspire::Give(pct, mins); });
+				g_inspire = 0;
 			}
 		}
 
@@ -198,13 +224,20 @@ namespace Rite
 		{
 			auto* m = M();
 			ClickSound();
-			g_rite.Begin(g_school, g_tier, g_diff, g_skill);
+			g_rite.Begin(g_school, g_tier, g_diff, g_skill, Config::Get().timingWindow / 100.0);
 			g_ht.assign(g_rite.notes().size(), { 0, 0 });
-			// the tome is used up now, whether it's passed or not
-			if (!g_used) {
+			// the tome is used up now, whether it's passed or not (unless a failure only scorches it: then at the end)
+			g_keep = Config::Get().keepOnFail;
+			g_inspire = 0;
+			if (!g_used && !g_keep) {
 				g_used = true;
 				Tome::UseUp(g_read);
 			}
+			g_intro = Config::Get().intro;
+			const double lead = g_intro ? kIntro : .6;  // (the song starts after the tome's opened)
+			g_rings.clear();
+			g_chainAt = -10.0;
+			g_missDim = 0.0;
 			g_sf = 0, g_shake = 0;
 			for (auto& f : g_gflash) {
 				f = 0;
@@ -218,11 +251,11 @@ namespace Rite
 			if (m) {
 				g_bus = m->NewBus();
 				g_band = std::make_unique<hm::Band>(*m, g_rite.song(), g_school);
-				g_t0 = m->Now() + .6;
+				g_t0 = m->Now() + lead;
 				m->SetDelay(g_rite.beat() * .75);
 			} else {
 				g_band.reset();
-				g_t0 = g_vt + 0.6;
+				g_t0 = g_vt + lead;
 			}
 			g_nb = 0;
 			g_phase = Phase::Rite;
@@ -266,9 +299,12 @@ namespace Rite
 		void Burst(int l, int n, bool big)
 		{
 			const auto [x, y] = GateXY(l);
+			if (Calm()) {
+				n = (n + 1) / 2;
+			}
 			for (int i = 0; i < n; ++i) {
 				const double a = Rnd() * kPi * 2, v = (big ? 220 : 140) * (.3 + Rnd());
-				g_parts.push_back({ x, y, std::cos(a) * v, std::sin(a) * v, .6 + Rnd() * .4, 0, 2 + Rnd() * 3 });
+				g_parts.push_back({ x, y, std::cos(a) * v, std::sin(a) * v, .6 + Rnd() * .4, 0, 2 + Rnd() * 3, l });
 			}
 		}
 		void Judge(int l, const std::string& a_txt, ImU32 a_col) { g_floats.push_back({ l, a_txt, a_col, 0 }); }
@@ -288,6 +324,9 @@ namespace Rite
 				return;
 			}
 			if (r.ok && g_read.spell) {
+				if (Config::Get().inspire && Inspire::Available()) {
+					g_inspire = r.inspire;
+				}
 				if (!pc->HasSpell(g_read.spell)) {
 					pc->AddSpell(g_read.spell);
 				}
@@ -325,10 +364,28 @@ namespace Rite
 			g_paused = false;
 			Audio::SetPaused(false);
 			Learn(r);
+			// a failure only scorching the tome: kept (read again after a day); learned, it's used up now
+			if (g_keep && !g_used) {
+				if (r.ok) {
+					g_used = true;
+					Tome::UseUp(g_read);
+				} else if (g_read.book) {
+					Scorch::Mark(g_read.book->GetFormID());
+					spdlog::info("The tome {} scorched: it can be read again in a day", g_spell);
+				}
+			}
 			g_phase = Phase::Result;
 			g_resultAt = g_vt + (r.ok ? .7 : .9);
 			g_resultShown = false;
 			Overlay::SetPadLanes(false);
+		}
+
+		void CloseResult()
+		{
+			Close();
+			if (g_rite.result().ok) {
+				RE::SendHUDMessage::ShowHUDMessage(TrF("Spell learned: {}", g_spell).c_str());
+			}
 		}
 
 		void SetPause(bool p)
@@ -372,9 +429,13 @@ namespace Rite
 							g_ht[e.note] = { h, second };
 						}
 						Burst(e.lane, e.perfect ? 18 : 10, e.perfect);
+						if (e.perfect && !Calm()) {
+							const auto [x, y] = GateXY(e.lane);
+							g_rings.push_back({ x, y, 0, e.lane });
+						}
 						Judge(e.lane, e.perfect ? Tr("Perfect") : Tr("Good"), e.perfect ? kBright : kBronzeHi);
-						if (Config::Get().rumble) {
-							Overlay::Rumble(0.0f, e.perfect ? 0.25f : 0.15f, 60);
+						if (Config::Get().rumble) {  // (a perfect one firmer)
+							Overlay::Rumble(0.0f, e.perfect ? 0.32f : 0.15f, e.perfect ? 70.0f : 50.0f);
 						}
 						break;
 					}
@@ -383,8 +444,11 @@ namespace Rite
 						m->SetBus(g_bus, hm::Chan::Notes, 1);
 						hm::Band::Miss(*m, g_rite.school().root);
 					}
-					g_shake = .18;
+					g_shake = Calm() ? 0 : .18;
 					Judge(e.lane, Tr("Miss"), kHot);
+					if (Config::Get().rumble) {  // (a dull thump: the heavy motor)
+						Overlay::Rumble(0.35f, 0.0f, 90);
+					}
 					break;
 				case ht::Ev::Broken:
 					if (m) {
@@ -393,6 +457,23 @@ namespace Rite
 						hm::Band::Miss(*m, g_rite.school().root);
 					}
 					Judge(e.lane, Tr("Broken"), kHot);
+					if (Config::Get().rumble) {
+						Overlay::Rumble(0.3f, 0.0f, 80);
+					}
+					break;
+				case ht::Ev::Chain:
+					g_chainAt = g_vt;
+					g_chainN = g_rite.chain();
+					if (!Calm()) {
+						g_rings.push_back({ CX, CY, 0, -2 });
+					}
+					if (m) {
+						m->SetBus(g_bus, hm::Chan::Notes, 1);
+						hm::Band::Swell(*m, g_rite.song(), m->Now());
+					}
+					if (Config::Get().rumble) {
+						Overlay::Rumble(0.12f, 0.22f, 110);
+					}
 					break;
 				case ht::Ev::HoldDone:
 					Burst(e.lane, 14, true);
@@ -594,11 +675,15 @@ namespace Rite
 					}
 					break;
 				case Act::Close:
-					if (g_phase == Phase::Result) {
-						Close();
-						if (g_rite.result().ok) {
-							RE::SendHUDMessage::ShowHUDMessage(TrF("Spell learned: {}", g_spell).c_str());
+					if (g_phase == Phase::Result && g_outro < 0) {
+						if (Config::Get().intro) {  // the outro: a fade to black first (Tick closes it)
+							g_outro = 0.0;
+							if (auto* m = M(); m && g_bus) {
+								m->FadeBus(g_bus, kOutro);
+							}
+							break;
 						}
+						CloseResult();
 						return;
 					}
 					break;
@@ -705,6 +790,14 @@ namespace Rite
 			to(g_shadeA, g_phase == Phase::Menu || g_phase == Phase::Cal || (rite && g_paused) || res ? 1 : 0, 1 - std::exp(-dt / .14));
 			g_noticeA += ((!g_notice.empty() && g_vt < g_noticeUntil ? 1 : 0) - g_noticeA) * (1 - std::exp(-dt / .14));
 			const double pdt = g_paused ? 0 : dt;
+			// the beat's pulse: risen into over a few hundredths of a second and let go of slowly (not a hard flash)
+			{
+				const double b = g_rite.beat();
+				const double want = rite && !g_paused && !Calm() && g_H > -b ? std::exp(-std::fmod(std::fmod(g_H, b) + b, b) / b * 3.2) : 0.0;
+				g_pulse += (want - g_pulse) * (1 - std::exp(-dt / (want > g_pulse ? .035 : .09)));
+			}
+			g_rings.erase(std::remove_if(g_rings.begin(), g_rings.end(), [&](Ring& r) { return (r.t += pdt) >= (r.l == -2 ? .6 : .45); }), g_rings.end());
+			g_missDim += ((rite ? Clamp((g_rite.missRun() - 2) / 3.0, 0, 1) : 0) - g_missDim) * (1 - std::exp(-dt / .25));
 			for (auto& f : g_gflash) {
 				f = static_cast<float>(std::max(0.0, f - pdt * 5));
 			}
@@ -738,6 +831,14 @@ namespace Rite
 		if (!Config::Get().enabled) {
 			Tome::TeachAsGame(a_read);
 			return;
+		}
+		if (a_read.book) {  // scorched by a failed rite: not yet
+			if (const double h = Scorch::HoursLeft(a_read.book->GetFormID()); h > 0) {
+				const int hours = std::max(1, static_cast<int>(std::ceil(h)));
+				RE::SendHUDMessage::ShowHUDMessage((hours == 1 ? TrF("The pages of {} are still scorched. Try again in an hour.", a_read.book->GetName())
+				                                               : TrF("The pages of {} are still scorched. Try again in {} hours.", a_read.book->GetName(), hours)).c_str());
+				return;
+			}
 		}
 		auto* pc = RE::PlayerCharacter::GetSingleton();
 		if (!pc || !a_read.spell || !a_read.book) {
@@ -802,6 +903,13 @@ namespace Rite
 			SetPause(true);
 		}
 		g_vt += dt;
+		if (g_outro >= 0) {  // the fade to black, then the world
+			g_outro += dt;
+			if (g_outro >= kOutro) {
+				CloseResult();
+				return;
+			}
+		}
 		ProcessActs();
 		if (g_phase == Phase::Idle) {
 			return;
@@ -821,7 +929,7 @@ namespace Rite
 		// the hall
 		const bool   rite = g_phase == Phase::Rite;
 		const double want = rite ? 30 + 35 * g_rite.res() : 28;
-		hall::Place(dt, ht::SchoolOf(g_school).rgb, want, g_vt);
+		hall::Place(dt, g_school, want, g_pulse, g_vt);
 		Scene::SetMeshes({});
 	}
 

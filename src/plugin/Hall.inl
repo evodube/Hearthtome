@@ -88,9 +88,11 @@ namespace hall
 	void PutV(float* o, const Vec3& v) { o[0] = static_cast<float>(v.x), o[1] = static_cast<float>(v.y), o[2] = static_cast<float>(v.z); }
 
 	// each frame: the light by the hour, the glow over the well (the school's colour; a_glowWant: what it swells
-	// toward), the camera's slow drift (a_t: seconds)
-	void Place(double a_dt, const int (&a_rgb)[3], double a_glowWant, double a_t)
+	// toward; a_pulse: the beat's, 0..1), the side lights warmed toward the school's colour, the camera's slow drift
+	// (a_t: seconds)
+	void Place(double a_dt, int a_school, double a_glowWant, double a_pulse, double a_t)
 	{
+		const auto& a_rgb = ht::SchoolOf(a_school).rgb;
 		constexpr double kInvPi = 1.0 / 3.14159265358979;
 		const double     h = Hour();
 		const double     ph = 2 * 3.14159265358979 * (h - 6.25) / 24, e = std::sin(ph);  // the sun up at 6:15, highest at 12:15, down at 18:15
@@ -130,11 +132,29 @@ namespace hall
 			L.pointSoft[L.points] = 0.1f;
 			++L.points;
 		};
-		const double warm = 55 + (22 - 55) * day;  // (steady: no flicker)
-		point({ -6, 2.4, 4 }, Hex(0xffa060), warm);
-		point({ 6, 2.4, 4 }, Hex(0xffa060), warm);
-		g_glow += (a_glowWant - g_glow) * (1 - std::exp(-a_dt * 1.8));  // (swells slowly: no flashing)
-		point({ 0, 2.6, 0 }, Rgb(a_rgb[0] / 255.0, a_rgb[1] / 255.0, a_rgb[2] / 255.0), g_glow);
+		// the side lights: warm, drawn toward the school's colour, each school its own way (slow, never a flicker):
+		// Destruction's embers breathe, Illusion's drift toward blue and back, Restoration's burn brighter, like sun
+		const C3 school = Rgb(a_rgb[0] / 255.0, a_rgb[1] / 255.0, a_rgb[2] / 255.0);
+		C3       side = Mix(Hex(0xffa060), school, 0.45);
+		double   warm = 55 + (22 - 55) * day;
+		const bool calm = Config::Get().reduceFlash;
+		switch (a_school) {
+		case 0:
+			warm *= 1.0 + (calm ? 0.0 : 0.08 * std::sin(a_t * 2 * 3.14159265358979 * 0.35));
+			break;
+		case 3:
+			side = Mix(side, Rgb(.55, .5, 1), 0.35 * (0.5 + 0.5 * std::sin(a_t * 0.5)));
+			break;
+		case 4:
+			warm *= 1.15;
+			break;
+		default:
+			break;
+		}
+		point({ -6, 2.4, 4 }, side, warm);
+		point({ 6, 2.4, 4 }, side, warm);
+		g_glow += (a_glowWant - g_glow) * (1 - std::exp(-a_dt * 1.8));  // (swells slowly with the chain: no flashing)
+		point({ 0, 2.6, 0 }, school, g_glow * (1.0 + 0.18 * a_pulse));  // (and lifts a little on the beat)
 		L.envIntensity = 0.0f;  // (the preview has no environment light)
 		f.exposure = 1.2f;
 		Scene::SetPlace(f);

@@ -18,6 +18,8 @@
 #include "Lang.h"
 #include "Rite.h"
 #include "Tome.h"
+#include "Scorch.h"
+#include "Inspire.h"
 #include "Audio.h"
 #include "Render3D.h"
 #include "Overlay.h"
@@ -125,6 +127,7 @@ namespace
 			Render3D::Prewarm();  // (the shaders, compiled in the background)
 			SteamOverlay::Init();
 			Rite::OnDataLoaded();
+			Inspire::Find();
 			if (!Tome::Install()) {
 				RE::SendHUDMessage::ShowHUDMessage("Hearthtome couldn't hook spell tomes in this game version: they teach as the game's own. See Hearthtome.log.");
 			}
@@ -161,6 +164,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 	LogEnvironment();
 	SKSE::AllocTrampoline(64);
 	Config::Load();
+	Scorch::Install();
 	if (!SKSE::GetMessagingInterface()->RegisterListener(OnMessage)) {
 		spdlog::error("Could not register with the SKSE messaging interface");
 		return false;

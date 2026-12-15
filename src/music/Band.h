@@ -44,6 +44,8 @@ namespace hm
 		// failed (a low toll: two bells a semitone apart, over the bass and a taiko)
 		static void Learned(Mixer& a_m, const ht::Song& a_s, double a_t);
 		static void Failed(Mixer& a_m, const ht::Song& a_s, double a_t);
+		// the chain reaching another ten: a soft harp run up the song's fifth and octave, a bell on top
+		static void Swell(Mixer& a_m, const ht::Song& a_s, double a_t);
 		static void Tom(Mixer& a_m, double a_t, double a_f, double a_v, double a_dec = .45);  // the calibration's drum
 		static void Rim(Mixer& a_m, double a_t, double a_v);
 

@@ -13,6 +13,16 @@ ImU32 SC(float a)  // the school's colour
 {
 	return Rgba(ht::SchoolOf(g_school).rgb, a);
 }
+// a lane's colour: the school's, or (the settings' "A colour for each lane") four told apart with colour blindness
+// (Okabe and Ito's: sky blue, orange, bluish green, reddish purple)
+ImU32 LC(int l, float a)
+{
+	static const int kLane[4][3] = { { 86, 180, 233 }, { 230, 159, 0 }, { 0, 158, 115 }, { 204, 121, 167 } };
+	if (Config::Get().laneColors != 1 || l < 0 || l > 3) {
+		return SC(a);
+	}
+	return Rgba(kLane[l], a);
+}
 
 // ---- the light: the glows are drawn on a channel of their own, added (as light is), and soft: each is a feathered
 // strip or a feathered dot whose brightness falls away smoothly to nothing at its edge (the canvas's shadowBlur, which a
@@ -277,7 +287,7 @@ void Rune(ImDrawList* dl, int lane, float cx, float cy, float scale, float alpha
 	const ImVec2 d[4] = { q(0, -36), q(36, 0), q(0, 36), q(-36, 0) };
 	if (!gate) {
 		dl->AddQuadFilled(d[0], d[1], d[2], d[3], IM_COL32(6, 5, 5, static_cast<int>(.82f * 255 * alpha)));
-		GlowLine(dl, d, 4, SC(.9f * alpha), 2 * scale, 18 * scale, SC(alpha), true);
+		GlowLine(dl, d, 4, LC(lane, .9f * alpha), 2 * scale, 18 * scale, LC(lane, alpha), true);
 	} else {
 		dl->AddPolyline(d, 4, IM_COL32(196, 148, 106, static_cast<int>(.55f * 255 * alpha)), ImDrawFlags_Closed, S(1.5f * scale));
 	}
@@ -287,9 +297,9 @@ void Rune(ImDrawList* dl, int lane, float cx, float cy, float scale, float alpha
 			pts.push_back(q(static_cast<float>(v[0] * 17), static_cast<float>(v[1] * 17)));
 		}
 		if (gate) {
-			dl->AddPolyline(pts.data(), static_cast<int>(pts.size()), SC(.28f * alpha), 0, S(3 * scale));
+			dl->AddPolyline(pts.data(), static_cast<int>(pts.size()), LC(lane, .28f * alpha), 0, S(3 * scale));
 		} else {
-			GlowLine(dl, pts.data(), static_cast<int>(pts.size()), SC(alpha), 5 * scale, 10 * scale, SC(alpha));
+			GlowLine(dl, pts.data(), static_cast<int>(pts.size()), LC(lane, alpha), 5 * scale, 10 * scale, LC(lane, alpha));
 			dl->AddPolyline(pts.data(), static_cast<int>(pts.size()), IM_COL32(0xff, 0xf3, 0xe2, static_cast<int>(255 * alpha)), 0, S(1.8f * scale));
 		}
 	}
@@ -341,14 +351,8 @@ void DrawStage(ImDrawList* dl)
 	const bool   rite = g_phase == Phase::Rite || (g_phase == Phase::Result && !g_resultShown);
 	const double b = g_rite.beat();
 	const double now = g_phase == Phase::Rite ? g_H : 0.0;
-	// the beat's pulse: risen into over a few hundredths of a second and let go of slowly (not a hard flash)
-	static double s_pulse = 0.0;
-	{
-		const double want = g_phase == Phase::Rite && !g_paused && now > -b ? std::exp(-std::fmod(std::fmod(now, b) + b, b) / b * 3.2) : 0.0;
-		const double fdt = std::clamp(static_cast<double>(ImGui::GetIO().DeltaTime), 0.0, 0.05);
-		s_pulse += (want - s_pulse) * (1 - std::exp(-fdt / (want > s_pulse ? .035 : .09)));
-	}
-	const double pulse = s_pulse;
+	(void)b;
+	const double pulse = g_pulse;  // (the beat's, stepped with the rest: 0 with Reduce flashing)
 	float        ox = 0, oy = 0;
 	if (g_shake > 0 && !g_paused) {
 		ox = static_cast<float>((Rnd() - .5) * 14 * g_shake / .18), oy = static_cast<float>((Rnd() - .5) * 14 * g_shake / .18);
@@ -399,8 +403,8 @@ void DrawStage(ImDrawList* dl)
 		Rune(dl, l, static_cast<float>(x), static_cast<float>(y), 1, A, true);
 		const bool held = g_phase == Phase::Rite && g_rite.held(l);
 		if (g_gflash[l] > 0 || held) {
-			const float a = held ? static_cast<float>(.7 + std::sin(g_vt * 30) * .2) : g_gflash[l];
-			Glow(dl, static_cast<float>(x), static_cast<float>(y), 70, SC(1), .6f * a);
+			const float a = held ? static_cast<float>(Calm() ? .7 : .7 + std::sin(g_vt * 30) * .2) : g_gflash[l] * (Calm() ? .5f : 1.0f);
+			Glow(dl, static_cast<float>(x), static_cast<float>(y), 70, LC(l, 1), .6f * a);
 		}
 		const auto& L = ht::LaneOf(l);
 		std::string key(1, L.key);
@@ -428,11 +432,11 @@ void DrawStage(ImDrawList* dl)
 				const double rT = rp(n.end);
 				if (rT > rHead) {
 					const ImVec2 a = P(static_cast<float>(CX + L.dx * rHead), static_cast<float>(CY + L.dy * rHead)), z = P(static_cast<float>(CX + L.dx * rT), static_cast<float>(CY + L.dy * rT));
-					dl->AddLine(a, z, SC(n.st == 2 ? .65f : .45f), S(26));
-					dl->AddCircleFilled(a, S(13), SC(n.st == 2 ? .65f : .45f), 20);
-					dl->AddCircleFilled(z, S(13), SC(n.st == 2 ? .65f : .45f), 20);
+					dl->AddLine(a, z, LC(n.lane, n.st == 2 ? .65f : .45f), S(26));
+					dl->AddCircleFilled(a, S(13), LC(n.lane, n.st == 2 ? .65f : .45f), 20);
+					dl->AddCircleFilled(z, S(13), LC(n.lane, n.st == 2 ? .65f : .45f), 20);
 					dl->AddLine(a, z, IM_COL32(255, 243, 226, static_cast<int>(.6f * 255)), S(3));
-					dl->AddCircleFilled(z, S(7), SC(.9f), 16);
+					dl->AddCircleFilled(z, S(7), LC(n.lane, .9f), 16);
 				}
 			}
 			if (n.st == 2) {
@@ -443,18 +447,37 @@ void DrawStage(ImDrawList* dl)
 			const float x = static_cast<float>(CX + L.dx * rHead), y = static_cast<float>(CY + L.dy * rHead);
 			Rune(dl, n.lane, x, y, sc, fade, false);
 			if (n.hold()) {
-				Circle(dl, x, y, 46 * sc, SC(.95f * fade), 3);
+				Circle(dl, x, y, 46 * sc, LC(n.lane, .95f * fade), 3);
 			}
 		}
 	}
 	// sparks
 	Light(dl, true);
+	const float sk = Calm() ? .6f : 1.0f;
 	for (const auto& p : g_parts) {
-		const float a = static_cast<float>(1 - p.t / p.life), r = static_cast<float>(p.s * a + .5);
-		SoftDot(dl, P(static_cast<float>(p.x), static_cast<float>(p.y)), S(r * 3.2f), SC(a * .55f));
-		SoftDot(dl, P(static_cast<float>(p.x), static_cast<float>(p.y)), S(r * 1.3f), SC(a));
+		const float a = static_cast<float>(1 - p.t / p.life) * sk, r = static_cast<float>(p.s * a + .5);
+		SoftDot(dl, P(static_cast<float>(p.x), static_cast<float>(p.y)), S(r * 3.2f), LC(p.l, a * .55f));
+		SoftDot(dl, P(static_cast<float>(p.x), static_cast<float>(p.y)), S(r * 1.3f), LC(p.l, a));
 	}
 	Light(dl, false);
+	// rings of light: from a gate on a perfect rune, and from the ring out to its edge on each tenth of the chain
+	for (const auto& rg : g_rings) {
+		if (rg.l == -2) {
+			const double k = rg.t / .6, e = 1 - (1 - k) * (1 - k);
+			Circle(dl, CX, CY, static_cast<float>(RH + (RS - RH) * e), SC(static_cast<float>(.5 * (1 - k))), 2, static_cast<float>(14 * (1 - k)), SC(1));
+		} else {
+			const double k = rg.t / .45, e = 1 - (1 - k) * (1 - k);
+			Circle(dl, static_cast<float>(rg.x), static_cast<float>(rg.y), static_cast<float>(40 + 46 * e), LC(rg.l, static_cast<float>(.75 * (1 - k))), 2, static_cast<float>(10 * (1 - k)), LC(rg.l, 1));
+		}
+	}
+	// the chain's tenth: its number, risen and gone in a second
+	if (g_phase == Phase::Rite && g_vt - g_chainAt < 1.1) {
+		const double k = (g_vt - g_chainAt) / 1.1;
+		const float  a = static_cast<float>(std::min(1.0, k / .08) * (1 - std::pow(k, 3)));
+		const auto   t = Upper(TrF("Chain {}", g_chainN));
+		TextC(dl, F.r40, CX + 1, static_cast<float>(CY - 62 - k * 18) + 2, IM_COL32(0, 0, 0, static_cast<int>(200 * a)), t, .12f);
+		TextC(dl, F.r40, CX, static_cast<float>(CY - 62 - k * 18), Alpha(kBright, a), t, .12f);
+	}
 	// the words for each rune
 	for (const auto& f : g_floats) {
 		const auto&  L = ht::LaneOf(f.l);
@@ -470,9 +493,18 @@ void DrawStage(ImDrawList* dl)
 	EndLight();
 	// the floor of the screen darkened
 	dl->AddRectFilledMultiColor(P(-2000, H - 190), P(W + 2000, H + 400), IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, 184), IM_COL32(0, 0, 0, 184));
+	// runes missed in a row: the edges darken (gently, not a flash)
+	if (g_missDim > .01) {
+		const ImU32 r = IM_COL32(0, 0, 0, static_cast<int>(.5 * 255 * g_missDim)), t = IM_COL32(0, 0, 0, 0);
+		const float sw = ScreenW(), sh = ScreenH();
+		dl->AddRectFilledMultiColor(ImVec2(0, 0), ImVec2(sw, sh * .3f), r, r, t, t);
+		dl->AddRectFilledMultiColor(ImVec2(0, sh * .7f), ImVec2(sw, sh), t, t, r, r);
+		dl->AddRectFilledMultiColor(ImVec2(0, 0), ImVec2(sw * .25f, sh), r, t, t, r);
+		dl->AddRectFilledMultiColor(ImVec2(sw * .75f, 0), ImVec2(sw, sh), t, r, r, t);
+	}
 	// Magicka nearly gone: the edges glow red
 	if (g_phase == Phase::Rite && g_rite.magicka() < .15) {
-		const float a = static_cast<float>(.18 + std::sin(g_vt * 6) * .07);
+		const float a = static_cast<float>(Calm() ? .2 : .18 + std::sin(g_vt * 6) * .07);
 		const ImU32 r = IM_COL32(140, 18, 10, static_cast<int>(a * 255)), t = IM_COL32(120, 10, 5, 0);
 		const float sw = ScreenW(), sh = ScreenH();
 		dl->AddRectFilledMultiColor(ImVec2(0, 0), ImVec2(sw, sh * .3f), r, r, t, t);
@@ -481,6 +513,8 @@ void DrawStage(ImDrawList* dl)
 		dl->AddRectFilledMultiColor(ImVec2(sw * .75f, 0), ImVec2(sw, sh), t, r, r, t);
 	}
 }
+
+#include "Intro.inl"
 
 // ---------------------------------------------------------------- the HUD
 void DrawHud(ImDrawList* dl)
@@ -706,7 +740,9 @@ void DrawMenu(ImDrawList* dl, float a)
 		L.y += 6;
 		ParaL(L, TrF("The song: {}, led by {}.", Tr(song.name), Tr(hm::LeadWordsFor(g_school, song.inst))), F.l19, kMuted);
 		HeadL(L, Tr("The tome"));
-		ParaL(L, TrF("Learn {}% of the sigil to keep the spell. Reading it uses up the tome either way, so a failed rite loses it.", static_cast<int>(std::lround(D.pass * 100))), F.l19, kText);
+		ParaL(L, Config::Get().keepOnFail ? TrF("Learn {}% of the sigil to keep the spell. A failed rite scorches the tome's pages: you can read it again after a day.", static_cast<int>(std::lround(D.pass * 100)))
+		                                  : TrF("Learn {}% of the sigil to keep the spell. Reading it uses up the tome either way, so a failed rite loses it.", static_cast<int>(std::lround(D.pass * 100))),
+			F.l19, kText);
 		L.y += 30;
 		{
 			const std::string b1 = ready ? Tr("Begin the rite") : Tr("Tuning the instruments…"), b2 = Tr("Calibrate"), b3 = Tr("Set it aside");
@@ -860,7 +896,7 @@ void DrawPause(ImDrawList* dl, float a)
 		}
 		Title(L, Tr("The rite holds"), F.r40);
 		L.y += 14;
-		ParaL(L, Tr("The runes hang in the air, waiting. Abandoning now loses the tome."), F.l19, kMuted, true);
+		ParaL(L, g_keep ? Tr("The runes hang in the air, waiting. Abandoning now scorches the tome.") : Tr("The runes hang in the air, waiting. Abandoning now loses the tome."), F.l19, kMuted, true);
 		L.y += 30;
 		const std::string b1 = Tr("Resume"), b2 = Tr("Abandon");
 		const float       w1 = ButtonWidth(b1), w2 = ButtonWidth(b2), x0 = L.x + L.w / 2 - (w1 + w2 + 18) / 2;
@@ -910,10 +946,14 @@ void DrawResult(ImDrawList* dl, float a)
 			if (xp > 0) {
 				ParaL(L, TrF("+{} {} experience.", xp, Tr(sc.key)), F.l19, kTextHi);
 			}
+			if (g_inspire > 0) {
+				const int mins = static_cast<int>(std::lround(Config::Get().inspireMinutes));
+				ParaL(L, mins == 1 ? TrF("Inspired: your Magicka regenerates {}% faster for a minute.", g_inspire) : TrF("Inspired: your Magicka regenerates {}% faster for {} minutes.", g_inspire, mins), F.l19, kTextHi);
+			}
 		} else {
 			ParaL(L, reason, F.l19, kMuted);
 			L.y += 6;
-			ParaL(L, Tr("The words slip away as the tome crumbles to ash. You'll need another copy to try again."), F.l19, kText);
+			ParaL(L, g_keep ? Tr("The words slip away and the tome's pages scorch. You can read it again in a day.") : Tr("The words slip away as the tome crumbles to ash. You'll need another copy to try again."), F.l19, kText);
 		}
 		L.y += 30;
 		const std::string b1 = Tr("Close");
@@ -936,6 +976,7 @@ void DrawAll()
 	}
 	auto* dl = ImGui::GetWindowDrawList();
 	DrawStage(dl);
+	DrawIntro(dl);
 	DrawHud(dl);
 	// the shade over the hall behind a page
 	if (g_shadeA > .01) {
@@ -962,6 +1003,7 @@ void DrawAll()
 	if (g_resA > .01) {
 		DrawResult(dl, static_cast<float>(g_resA));
 	}
+	DrawOutro(dl);
 	EndArea();
 	if (!Overlay::GameCursorShown() && !(g_phase == Phase::Rite && !g_paused && Overlay::UsingPad())) {
 		Ui::Cursor();

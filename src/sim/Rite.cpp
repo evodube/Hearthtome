@@ -258,7 +258,7 @@ namespace ht
 	}
 
 	// ---------------------------------------------------------------- the rite
-	void Rite::Begin(int a_school, int a_tier, int a_diff, int a_skill)
+	void Rite::Begin(int a_school, int a_tier, int a_diff, int a_skill, double a_window)
 	{
 		*this = Rite{};
 		m_school = std::clamp(a_school, 0, kSchools - 1), m_tier = std::clamp(a_tier, 0, kTiers - 1), m_diff = std::clamp(a_diff, 0, kDiffs - 1);
@@ -267,7 +267,7 @@ namespace ht
 		const int   gap = T.req - a_skill;
 		m_pass = D.pass;
 		m_b = 60.0 / T.bpm;
-		m_ws = Clamp(1 - gap / 200.0, .85, 1.3) * D.win;
+		m_ws = Clamp(1 - gap / 200.0, .85, 1.3) * D.win * Clamp(a_window, 1.0, 1.5);
 		m_f = Clamp(1 + gap / 150.0, .75, 1.3) * D.cost;
 		m_pw = .115 * m_ws, m_gw = .23 * m_ws;
 		m_appr = T.appr * D.appr;
@@ -305,7 +305,11 @@ namespace ht
 		}
 		++m_chain;
 		m_best = std::max(m_best, m_chain);
+		m_missRun = 0;
 		m_events.push_back({ Ev::Hit, n.lane, i, perfect });
+		if (m_chain % kChainStep == 0) {
+			m_events.push_back({ Ev::Chain, n.lane, i });
+		}
 		if (n.hold()) {
 			n.st = 2;
 			m_holds[n.lane] = i;
@@ -320,6 +324,7 @@ namespace ht
 		n.st = 3;
 		++m_miss;
 		m_chain = 0;
+		++m_missRun;
 		Cost(.03 * m_f);
 		m_events.push_back({ Ev::Miss, n.lane, i });
 	}
@@ -334,9 +339,13 @@ namespace ht
 			++m_chain;
 			m_best = std::max(m_best, m_chain);
 			m_events.push_back({ Ev::HoldDone, n.lane, i });
+			if (m_chain % kChainStep == 0) {
+				m_events.push_back({ Ev::Chain, n.lane, i });
+			}
 		} else {
 			n.st = 3;
 			m_chain = 0;
+			++m_missRun;
 			++m_miss;
 			Cost(.02 * m_f);
 			m_events.push_back({ Ev::Broken, n.lane, i });
@@ -437,13 +446,13 @@ namespace ht
 		r.ok = a_why == End::Done && r.pct >= m_pass * 100 - 1e-9;
 		if (r.ok) {
 			if (r.pct >= 100) {
-				r.grade = "Flawless", r.mult = 2;
+				r.grade = "Flawless", r.mult = 3, r.inspire = 50;
 			} else if (r.pct >= 90) {
-				r.grade = "Mastered", r.mult = 1.5;
+				r.grade = "Mastered", r.mult = 2, r.inspire = 35;
 			} else if (r.pct >= 75) {
-				r.grade = "Understood", r.mult = 1.25;
+				r.grade = "Understood", r.mult = 1.5, r.inspire = 25;
 			} else {
-				r.grade = "Learned", r.mult = 1;
+				r.grade = "Learned", r.mult = 1, r.inspire = 15;
 			}
 		}
 		r.xp = static_cast<int>(std::lround(TierOf(m_tier).xp * r.mult * DiffOf(m_diff).xp));

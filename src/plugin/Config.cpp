@@ -62,19 +62,27 @@ namespace Config
 		put("General", "Enabled", b(v.enabled));
 		put("Rite", "Difficulty", kDiffs[std::clamp(v.difficulty, 0, 3)]);
 		put("Rite", "TimingOffsetMs", fmt::format("{:.0f}", v.offsetMs));
+		put("Rite", "TimingWindow", fmt::format("{:.0f}", v.timingWindow));
+		put("Rite", "OnFailure", v.keepOnFail ? "Keep" : "Lose");
 		put("Sound", "Song", fmt::format("{:.0f}", v.songVolume));
 		put("Sound", "Notes", fmt::format("{:.0f}", v.notesVolume));
 		put("Sound", "Choir", fmt::format("{:.0f}", v.choirVolume));
+		put("Sound", "Game", fmt::format("{:.0f}", v.gameVolume));
 		for (int k = 0; k < 5; ++k) {
 			put("Instruments", kSchoolKey[k], hm::LeadKey(v.lead[k]));
 		}
 		put("Rewards", "Experience", f(v.xp));
+		put("Rewards", "Inspired", b(v.inspire));
+		put("Rewards", "InspiredMinutes", fmt::format("{:.0f}", v.inspireMinutes));
 		put("Play", "MouseSpeed", f(v.mouseSpeed));
 		put("Play", "UiScale", f(v.uiScale));
 		put("Play", "Rumble", b(v.rumble));
 		put("Play", "ControllerButtons", v.padStyle == 1 ? "PlayStation" : "Xbox");
 		put("Look", "Light", v.light == 1 ? "Day" : v.light == 2 ? "Night" : "Game");
 		put("Look", "Glow", f(v.glow));
+		put("Look", "Intro", b(v.intro));
+		put("Look", "LaneColors", v.laneColors == 1 ? "Lanes" : "School");
+		put("Look", "ReduceFlashing", b(v.reduceFlash));
 		put("Debug", "LogInput", b(v.logInput));
 		const bool ok = g_ini.Change([&puts](Ini::File::Edit& a_e) {
 			for (const auto& [sec, key, val] : puts) {
@@ -106,6 +114,9 @@ namespace Config
 		v.songVolume = std::clamp(Float("Sound", "Song", v.songVolume), 0.0f, 100.0f);
 		v.notesVolume = std::clamp(Float("Sound", "Notes", v.notesVolume), 0.0f, 100.0f);
 		v.choirVolume = std::clamp(Float("Sound", "Choir", v.choirVolume), 0.0f, 100.0f);
+		v.gameVolume = std::clamp(Float("Sound", "Game", v.gameVolume), 0.0f, 100.0f);
+		v.timingWindow = std::clamp(Float("Rite", "TimingWindow", v.timingWindow), 100.0f, 150.0f);
+		v.keepOnFail = _stricmp(Str("Rite", "OnFailure", "Lose").c_str(), "Keep") == 0;
 		for (int k = 0; k < 5; ++k) {
 			const auto w = Str("Instruments", kSchoolKey[k], "Default");
 			for (int l = 0; l < hm::kLeads; ++l) {
@@ -115,6 +126,8 @@ namespace Config
 			}
 		}
 		v.xp = std::clamp(Float("Rewards", "Experience", v.xp), 0.0f, 5.0f);
+		v.inspire = Bool("Rewards", "Inspired", v.inspire);
+		v.inspireMinutes = std::clamp(Float("Rewards", "InspiredMinutes", v.inspireMinutes), 1.0f, 60.0f);
 		v.mouseSpeed = std::clamp(Float("Play", "MouseSpeed", v.mouseSpeed), 0.1f, 5.0f);
 		v.uiScale = std::clamp(Float("Play", "UiScale", v.uiScale), 0.5f, 2.0f);
 		v.rumble = Bool("Play", "Rumble", v.rumble);
@@ -127,6 +140,9 @@ namespace Config
 			v.light = _stricmp(l.c_str(), "Day") == 0 ? 1 : _stricmp(l.c_str(), "Night") == 0 ? 2 : 0;
 		}
 		v.glow = std::clamp(Float("Look", "Glow", v.glow), 0.0f, 2.0f);
+		v.intro = Bool("Look", "Intro", v.intro);
+		v.laneColors = _stricmp(Str("Look", "LaneColors", "School").c_str(), "Lanes") == 0 ? 1 : 0;
+		v.reduceFlash = Bool("Look", "ReduceFlashing", v.reduceFlash);
 		v.logInput = Bool("Debug", "LogInput", v.logInput);
 		spdlog::info("Settings: {}, difficulty {}, timing offset {:+.0f} ms, song {:.0f}%, notes {:.0f}%, experience x{:.2f}", v.enabled ? "on" : "off (the game's own tomes)",
 			kDiffs[v.difficulty], v.offsetMs, v.songVolume, v.notesVolume, v.xp);

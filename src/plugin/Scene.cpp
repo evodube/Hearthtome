@@ -329,8 +329,64 @@ namespace Scene
 		std::vector<std::pair<RE::BGSSoundCategory*, float>> g_hushed;
 		std::unordered_map<RE::BGSSoundCategory*, float>      g_before;  // (each category's volume before the lab)
 		std::chrono::steady_clock::time_point                 g_unhushedAt{};
+		// The game's own sound under the lab: its XAudio2 mastering voice (all the game's sound goes through it; ours has
+		// an engine of its own) faded down to the settings' Game sound, and back as it was when the lab closes. The sound
+		// categories set to 0 only reached some of it (the music played on), so they're the fallback if the voice can't
+		// be found.
+		RE::IXAudio2Voice*          g_gameVoice = nullptr;
+		float                       g_gameVoiceWas = 1.0f, g_gameVoiceNow = 1.0f;
+		bool                        g_gameDucked = false;
+		RE::IXAudio2Voice* GameVoice()
+		{
+			auto* au = RE::BSAudioManager::QPlatformInstance();
+			if (!au) {
+				return nullptr;
+			}
+			auto* xa = skyrim_cast<RE::BSXAudio2Audio*>(au);
+			return xa ? reinterpret_cast<RE::IXAudio2Voice*>(xa->masteringVoice) : nullptr;  // (a mastering voice is a voice)
+		}
+		void DuckGame(bool a_on)
+		{
+			if (a_on == g_gameDucked) {
+				return;
+			}
+			if (a_on) {
+				g_gameVoice = GameVoice();
+				if (!g_gameVoice) {
+					spdlog::warn("The game's sound couldn't be found to quiet it; its sound categories are hushed instead");
+					return;
+				}
+				g_gameVoice->GetVolume(&g_gameVoiceWas);
+				g_gameVoiceNow = g_gameVoiceWas;
+				g_gameDucked = true;
+			} else {
+				if (g_gameVoice) {
+					g_gameVoice->SetVolume(g_gameVoiceWas);
+				}
+				g_gameDucked = false;
+				g_gameVoice = nullptr;
+			}
+		}
+		void StepDuck(float a_dt)  // (each frame the lab's up: down to the setting over about a third of a second)
+		{
+			if (!g_gameDucked || !g_gameVoice) {
+				return;
+			}
+			const float want = g_gameVoiceWas * std::pow(Config::Get().gameVolume / 100.0f, 2.0f);
+			const float k = 1.0f - std::exp(-std::clamp(a_dt, 0.0f, 0.1f) / 0.12f);
+			const float v = std::abs(want - g_gameVoiceNow) < 0.002f ? want : g_gameVoiceNow + (want - g_gameVoiceNow) * k;
+			if (v != g_gameVoiceNow) {
+				g_gameVoiceNow = v;
+				g_gameVoice->SetVolume(v);
+			}
+		}
+
 		void HushGame(bool a_hush)
 		{
+			DuckGame(a_hush);
+			if (g_gameDucked && a_hush) {
+				return;
+			}
 			if (!a_hush) {
 				for (auto& [cat, vol] : g_hushed) {
 					cat->SetCategoryVolume(vol);
@@ -1146,6 +1202,7 @@ namespace Scene
 			{
 				// menus keep advancing while the game is paused: the lab runs here, before the frame draws
 				__try {
+					StepDuck(a_interval);
 					Rite::Tick(a_interval);
 					Scene::Update(a_interval);
 				} __except (Overlay::SehFilter(GetExceptionInformation(), "Tick")) {

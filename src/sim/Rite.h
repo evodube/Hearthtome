@@ -101,6 +101,8 @@ namespace ht
 	Chart MakeChart(const Song& a_s, int a_tier, int a_diff);
 
 	// ---------------------------------------------------------------- the rite
+	constexpr int kChainStep = 10;  // a chain milestone every this many runes (most songs run 30 to 80)
+
 	enum class Ev
 	{
 		Hit,      // a rune spoken on time: perfect or good (its note plays)
@@ -108,6 +110,7 @@ namespace ht
 		Miss,     // a rune let go by
 		Broken,   // a hold let go of too soon (its note stops)
 		HoldDone, // a hold carried to its end
+		Chain,    // the chain reached another kChainStep runes
 		Passed,   // enough of the sigil: the spell takes hold
 		Low,      // Magicka under 15% (on), or back over it (off)
 		Finish
@@ -130,7 +133,8 @@ namespace ht
 		bool        ok = false;
 		int         pct = 0;
 		const char* grade = "Failed";
-		double      mult = 0;
+		double      mult = 0;     // the experience's: Learned 1, Understood 1.5, Mastered 2, Flawless 3
+		int         inspire = 0;  // Inspired: Magicka regenerates this much faster (%): 15, 25, 35, 50 by the grade
 		int         xp = 0;
 		End         why = End::None;
 	};
@@ -139,7 +143,8 @@ namespace ht
 	{
 	public:
 		// a_skill: the player's skill in the school
-		void Begin(int a_school, int a_tier, int a_diff, int a_skill);
+		// a_window: the timing's forgiveness (1 .. 1.5, the windows widened by it)
+		void Begin(int a_school, int a_tier, int a_diff, int a_skill, double a_window = 1.0);
 
 		// a_now: the judge's clock (song seconds of what's being heard, less the calibration)
 		void Update(double a_now, double a_dt);
@@ -168,6 +173,7 @@ namespace ht
 		bool   passed() const { return m_passed; }
 		bool   low() const { return m_low; }
 		int    chain() const { return m_chain; }
+		int    missRun() const { return m_missRun; }      // runes missed in a row (0 after a hit)
 		int    best() const { return m_best; }
 		int    perfect() const { return m_perf; }
 		int    good() const { return m_good; }
@@ -194,7 +200,7 @@ namespace ht
 		double      m_max = 1, m_endT = 0, m_drain = 0;
 		int         m_endNb = 0;
 		double      m_M = 1, m_score = 0, m_used = 0, m_res = 0, m_now = -1;
-		int         m_chain = 0, m_best = 0, m_perf = 0, m_good = 0, m_miss = 0;
+		int         m_chain = 0, m_missRun = 0, m_best = 0, m_perf = 0, m_good = 0, m_miss = 0;
 		bool        m_passed = false, m_low = false;
 		int         m_holds[kLanes]{ -1, -1, -1, -1 };
 		End         m_end = End::None;

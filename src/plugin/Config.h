@@ -17,10 +17,17 @@ namespace Config
 		float songVolume = 70.0f;
 		float notesVolume = 85.0f;
 		float choirVolume = 100.0f;
+		float gameVolume = 0.0f;  // the game's own sound (music, wind, voices) while the rite is open: 0 silent .. 100 as it was
 		int   lead[5]{};  // the instrument each school plays your notes with: 0 its own, then Fiddle, Lute, English horn, Flute, Harp, Cello, Horn  // the song's choir and voices (the "aah"s), within the song: 0 mutes them
 
 		// what it earns
 		float xp = 1.0f;  // the school's skill experience for learning a tome by the rite, times this (0 none)
+		bool  inspire = true;        // a learned rite leaves you Inspired: faster Magicka regeneration, more the better the grade
+		float inspireMinutes = 5.0f;  // how long (real minutes)
+
+		// the rite
+		bool  keepOnFail = false;  // a failed rite scorches the tome instead of destroying it: read it again after a day
+		float timingWindow = 100.0f;  // the timing's forgiveness: 100% as the difficulty sets it .. 150% (wider windows)
 
 		// play
 		float mouseSpeed = 1.0f;
@@ -31,6 +38,9 @@ namespace Config
 
 		// the look
 		float glow = 1.0f;  // bloom
+		bool  intro = true;        // the book opening and the count-in before the song, the fade back to the world after
+		int   laneColors = 0;      // the runes in the school's colour (0), or each lane its own (1: colour-blind safe)
+		bool  reduceFlash = false;  // no beat pulse, shake or bursts of light
 
 		bool logInput = false;
 		float tiltDeg = 40.0f;  // (the shared scene's; the rite sets its own camera)
