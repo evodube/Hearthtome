@@ -943,7 +943,7 @@ namespace Overlay
 			}
 		}
 		DrainInput();
-		io.MouseDrawCursor = true;
+		io.MouseDrawCursor = false;  // (ours is drawn: Ui::Cursor)
 
 		// the interface size changed in the settings: rebuild the fonts at the new size (once it's held still a moment)
 		{

@@ -732,7 +732,7 @@ void DrawAll()
 		DrawResult(dl, static_cast<float>(g_resA));
 	}
 	EndArea();
-	if (!Overlay::GameCursorShown() && (g_phase != Phase::Rite || g_paused)) {
+	if (!Overlay::GameCursorShown() && !(g_phase == Phase::Rite && !g_paused && Overlay::UsingPad())) {
 		Ui::Cursor();
 	}
 }
