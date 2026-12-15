@@ -682,11 +682,24 @@ namespace Rite
 			const bool   rite = g_phase == Phase::Rite;
 			to(g_open, 1, 1 - std::exp(-dt / .25));
 			to(g_hudA, rite ? 1 : 0, 1 - std::exp(-dt / .17));
-			to(g_menuA, g_phase == Phase::Menu ? 1 : 0, fade);
-			to(g_calA, g_phase == Phase::Cal ? 1 : 0, fade);
-			to(g_pauseA, rite && g_paused ? 1 : 0, fade);
-			const bool res = g_phase == Phase::Result && g_vt >= g_resultAt;
-			to(g_resA, res ? 1 : 0, fade);
+			// one page at a time: the page going away fades out first (quickly), and only then the next fades in, so two
+			// are never on screen together
+			const bool   res = g_phase == Phase::Result && g_vt >= g_resultAt;
+			double*      pages[4] = { &g_menuA, &g_calA, &g_pauseA, &g_resA };
+			const bool   want[4] = { g_phase == Phase::Menu, g_phase == Phase::Cal, rite && g_paused, res };
+			bool         leaving = false;
+			for (int k = 0; k < 4; ++k) {
+				if (!want[k] && *pages[k] > 0) {
+					leaving = true;
+				}
+			}
+			for (int k = 0; k < 4; ++k) {
+				if (!want[k]) {
+					*pages[k] = std::max(0.0, *pages[k] - dt / .1);  // (gone in a tenth of a second)
+				} else if (!leaving) {
+					to(*pages[k], 1, fade);
+				}
+			}
 			to(g_shadeA, g_phase == Phase::Menu || g_phase == Phase::Cal || (rite && g_paused) || res ? 1 : 0, 1 - std::exp(-dt / .14));
 			g_noticeA += ((!g_notice.empty() && g_vt < g_noticeUntil ? 1 : 0) - g_noticeA) * (1 - std::exp(-dt / .14));
 			const double pdt = g_paused ? 0 : dt;
