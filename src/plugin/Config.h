@@ -38,7 +38,7 @@ namespace Config
 
 		// the look
 		float glow = 1.0f;  // bloom
-		bool  intro = true;        // the book opening and the count-in before the song, the fade back to the world after
+		bool  intro = true;        // the spell's name and the count-in before the song, the fade back to the world after
 		int   laneColors = 0;      // the runes in the school's colour (0), or each lane its own (1: colour-blind safe)
 		bool  reduceFlash = false;  // no beat pulse, shake or bursts of light
 

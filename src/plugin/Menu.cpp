@@ -130,7 +130,7 @@ namespace Menu
 			Changed(UI::SliderFloat(L("Glow").c_str(), &v.glow, 0.0f, 2.0f, "%.2f"));
 			Hint("How much the windows' light blooms.");
 			Changed(UI::Checkbox(L("Intro and outro").c_str(), &v.intro));
-			Hint("The tome opening and the count-in before the song, and the fade back to the world after.");
+			Hint("The spell's name and the count-in before the song, and the fade back to the world after.");
 
 			UI::SeparatorText(L("Accessibility").c_str());
 			Choice(N_("Rune colours"), v.laneColors, { N_("The school's colour"), N_("A colour for each lane") });

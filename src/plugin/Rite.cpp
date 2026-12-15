@@ -81,7 +81,7 @@ namespace Rite
 		double            g_chainAt = -10.0;  // when the chain last reached another ten (its number shown), and it
 		int               g_chainN = 0;
 		double            g_missDim = 0.0;    // runes missed in a row: the edges darken
-		// the intro (the tome opening, the count-in) and the outro (the fade to black before the world comes back)
+		// the intro (the spell's name, the count-in) and the outro (the fade to black before the world comes back)
 		constexpr double  kIntro = 2.4, kOutro = 0.45;
 		bool              g_intro = false;
 		double            g_outro = -1.0;
