@@ -2,6 +2,7 @@
 // Copyright (C) 2026 evodube. GPL-3.0 (LICENSE.txt).
 #include "Audio.h"
 #include "Config.h"
+#include "../music/Band.h"
 
 #define MINIMP3_IMPLEMENTATION
 #define MINIMP3_NO_STDIO
@@ -246,5 +247,6 @@ namespace Audio
 		}
 		g_mix->SetVolume(hm::Chan::Song, Config::Get().songVolume / 100.0);
 		g_mix->SetVolume(hm::Chan::Notes, Config::Get().notesVolume / 100.0);
+		hm::Band::SetChoir(Config::Get().choirVolume / 100.0);
 	}
 }

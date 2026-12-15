@@ -62,6 +62,7 @@ namespace Config
 		put("Rite", "TimingOffsetMs", fmt::format("{:.0f}", v.offsetMs));
 		put("Sound", "Song", fmt::format("{:.0f}", v.songVolume));
 		put("Sound", "Notes", fmt::format("{:.0f}", v.notesVolume));
+		put("Sound", "Choir", fmt::format("{:.0f}", v.choirVolume));
 		put("Rewards", "Experience", f(v.xp));
 		put("Play", "MouseSpeed", f(v.mouseSpeed));
 		put("Play", "UiScale", f(v.uiScale));
@@ -99,6 +100,7 @@ namespace Config
 		v.offsetMs = std::clamp(Float("Rite", "TimingOffsetMs", v.offsetMs), -250.0f, 250.0f);
 		v.songVolume = std::clamp(Float("Sound", "Song", v.songVolume), 0.0f, 100.0f);
 		v.notesVolume = std::clamp(Float("Sound", "Notes", v.notesVolume), 0.0f, 100.0f);
+		v.choirVolume = std::clamp(Float("Sound", "Choir", v.choirVolume), 0.0f, 100.0f);
 		v.xp = std::clamp(Float("Rewards", "Experience", v.xp), 0.0f, 5.0f);
 		v.mouseSpeed = std::clamp(Float("Play", "MouseSpeed", v.mouseSpeed), 0.1f, 5.0f);
 		v.uiScale = std::clamp(Float("Play", "UiScale", v.uiScale), 0.5f, 2.0f);

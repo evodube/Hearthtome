@@ -25,6 +25,9 @@ namespace hm
 		// a rune's note (on the notes channel); a_hold: a held rune (it sustains)
 		Handle Lead(double a_hz, double a_t, double a_dur, double a_v, bool a_hold, Handle* a_second = nullptr);
 
+		// the choir's and the voices' level (the settings' Choir volume), 0..1 (heard as v^2, as the other volumes)
+		static void SetChoir(double a_v01);
+
 		// the rite's own sounds (on the notes channel)
 		static void Click(Mixer& a_m);
 		static void Miss(Mixer& a_m, double a_root);

@@ -4,6 +4,7 @@
 #include "Band.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 
 namespace hm
@@ -55,8 +56,21 @@ namespace hm
 		return k[std::clamp(a_school, 0, ht::kSchools - 1)];
 	}
 
+	namespace
+	{
+		std::atomic<double> g_choir{ 1.0 };
+	}
+	void Band::SetChoir(double a_v) { g_choir = std::clamp(a_v, 0.0, 1.0); }
+
 	void Band::Chord(const char* a_inst, const std::vector<double>& fs, double t, double d, double v, Opts o, double a_spread)
 	{
+		if (a_inst == CH || a_inst == VO) {  // the choir and the voices: their own level (off: not played at all)
+			const double c = g_choir.load();
+			if (c <= 0.0) {
+				return;
+			}
+			v *= c * c;
+		}
 		const double base = o.pan;
 		for (std::size_t i = 0; i < fs.size(); ++i) {
 			o.pan = a_spread != 0 ? (static_cast<double>(i) - (static_cast<double>(fs.size()) - 1) / 2) * a_spread : base;

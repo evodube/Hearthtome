@@ -52,6 +52,11 @@ namespace Menu
 				Audio::ApplyVolumes();
 			}
 			Hint("The music behind the rite.");
+			if (UI::SliderFloat(L("Choir volume").c_str(), &v.choirVolume, 0.0f, 100.0f, "%.0f%%")) {
+				g_dirty = true;
+				Audio::ApplyVolumes();
+			}
+			Hint("The choir and the voices singing in the song (their \"aah\"s), within the song's volume. 0 leaves them out.");
 			if (UI::SliderFloat(L("Notes volume").c_str(), &v.notesVolume, 0.0f, 100.0f, "%.0f%%")) {
 				g_dirty = true;
 				Audio::ApplyVolumes();
