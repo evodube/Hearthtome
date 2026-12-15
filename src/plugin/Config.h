@@ -33,6 +33,7 @@ namespace Config
 		bool logInput = false;
 		float tiltDeg = 40.0f;  // (the shared scene's; the rite sets its own camera)
 		float stickSpeed = 1.0f;
+		float zoom = 1.0f;      // (the shared scene's)
 	};
 
 	const Values& Get();

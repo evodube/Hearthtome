@@ -126,7 +126,7 @@ namespace
 			SteamOverlay::Init();
 			Rite::OnDataLoaded();
 			if (!Tome::Install()) {
-				RE::DebugNotification("Hearthtome couldn't hook spell tomes in this game version: they teach as the game's own. See Hearthtome.log.");
+				RE::SendHUDMessage::ShowHUDMessage("Hearthtome couldn't hook spell tomes in this game version: they teach as the game's own. See Hearthtome.log.");
 			}
 			if (SafeInstallPresentHook()) {
 				spdlog::info("Present hook installed");

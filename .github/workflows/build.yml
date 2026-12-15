@@ -45,7 +45,8 @@ jobs:
           submodules: recursive
 
       - name: Restore vcpkg binary cache
-        uses: actions/cache@v4
+        id: vcache
+        uses: actions/cache/restore@v4
         with:
           path: vcpkg-bincache
           key: vcpkg-${{ env.VCPKG_COMMIT }}-${{ hashFiles('vcpkg.json') }}
@@ -57,11 +58,12 @@ jobs:
         run: echo "sha=$(git -C extern/CommonLibSSE-NG rev-parse HEAD)" >> $env:GITHUB_OUTPUT
 
       - name: Restore build folder
-        uses: actions/cache@v4
+        id: bcache
+        uses: actions/cache/restore@v4
         with:
           path: build
-          key: build-v1-${{ steps.clib.outputs.sha }}-${{ hashFiles('vcpkg.json', 'CMakeLists.txt') }}
-          restore-keys: build-v1-${{ steps.clib.outputs.sha }}-
+          key: build-v1-${{ steps.clib.outputs.sha }}-${{ hashFiles('vcpkg.json', 'CMakeLists.txt') }}-${{ github.run_id }}
+          restore-keys: build-v1-${{ steps.clib.outputs.sha }}-${{ hashFiles('vcpkg.json', 'CMakeLists.txt') }}-
 
       - name: Date CommonLib's sources back
         shell: pwsh
@@ -119,6 +121,20 @@ jobs:
           $code = $LASTEXITCODE
           Select-String -Path logs/build.txt -Pattern ': (fatal )?error ' | Select-Object -First 40 | ForEach-Object { Write-Output "::error::$($_.Line.Trim())" }
           if ($code -ne 0) { exit 1 }
+
+      # (saved even when the build fails, so the next run doesn't build vcpkg's packages and CommonLib again)
+      - name: Save vcpkg binary cache
+        if: always() && steps.vcache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: vcpkg-bincache
+          key: vcpkg-${{ env.VCPKG_COMMIT }}-${{ hashFiles('vcpkg.json') }}
+      - name: Save build folder
+        if: always() && steps.configure.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: build
+          key: build-v1-${{ steps.clib.outputs.sha }}-${{ hashFiles('vcpkg.json', 'CMakeLists.txt') }}-${{ github.run_id }}
 
       - name: Publish logs to ci-logs branch
         if: always()

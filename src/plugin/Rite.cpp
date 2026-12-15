@@ -595,7 +595,7 @@ namespace Rite
 					if (g_phase == Phase::Result) {
 						Close();
 						if (g_rite.result().ok) {
-							RE::DebugNotification(TrF("Spell learned: {}", g_spell).c_str());
+							RE::SendHUDMessage::ShowHUDMessage(TrF("Spell learned: {}", g_spell).c_str());
 						}
 						return;
 					}
@@ -729,7 +729,7 @@ namespace Rite
 			return;
 		}
 		if (pc->HasSpell(a_read.spell)) {
-			RE::DebugNotification(TrF("You already know {}.", a_read.spell->GetName()).c_str());
+			RE::SendHUDMessage::ShowHUDMessage(TrF("You already know {}.", a_read.spell->GetName()).c_str());
 			return;
 		}
 		if (g_phase != Phase::Idle || Scene::IsOpen()) {
