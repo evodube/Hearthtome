@@ -8,16 +8,23 @@ buttons). Some runes are held: keep the key down to the end of the ribbon. Every
 writes a little more of the spell's sigil. Runes you miss, and the rite itself, drain your Magicka. Learn enough of
 the sigil before the song ends and the spell is yours.
 
-The tome is used up whether you pass or fail, and you take no damage. "Set it aside" closes the menu and keeps the
-tome for later.
+The tome is used up whether you pass or fail (or, with the setting, a failed rite only scorches it: read it again a
+day later), and you take no damage. "Set it aside" closes the menu and keeps the tome for later.
 
-- Five schools, each with its own Skyrim-style music theme, and a different song for each tome (Novice to Master).
+- Five schools, each with its own Skyrim-style music theme, and four songs for every tome tier (Novice to Master):
+  a spell's name picks which, so each spell plays its own. Any mod's spell tome works the same way, out of the box.
 - Easy, Medium, Hard and Expert: how fast the runes come, how forgiving the timing is, how quickly Magicka drains,
   how much of the sigil you need (50 / 60 / 70 / 80%) and the experience it earns (x0.75 / x1 / x1.5 / x2).
+- Grades: Learned, Understood, Mastered and Flawless. Better grades earn more of the school's experience (x1 to x3)
+  and leave you Inspired: your Magicka regenerates 15 to 50% faster for a day of the game's time.
+- Chains of ten, perfect runes, the spell's name and a count-in before the song, the sigil going into your hands.
+- The game's own sound fades out while the rite is open (Game sound, in the settings) and comes back after.
 - Calibrate (in the tome's menu): one combined sound-and-sight test, run twice, sets your timing offset.
-- The hall is lit by the game's hour: sun or moonlight through its windows.
-- Settings: Mod Configuration (SKSE Menu Framework) > Hearthtome, or Hearthtome.ini: the song's and the notes'
-  volumes, the default difficulty, the timing offset, experience, the hall's light.
+- The hall is lit by the game's hour: sun or moonlight through its windows, its lights in the school's colour.
+- Accessibility: a colour for each lane (told apart with colour blindness), Reduce flashing, Timing forgiveness.
+- Settings: Mod Configuration (SKSE Menu Framework) > Hearthtome, or Hearthtome.ini: volumes, each school's
+  instrument, difficulty, timing, rewards, a failed rite, the look and accessibility.
+- Translations: Hearthtome\Translations (Hearthtome_ENGLISH.txt there is the template).
 
 Requirements: SKSE, Address Library for SKSE Plugins. Optional: SKSE Menu Framework (the settings page).
 Skyrim SE 1.5.97, AE 1.6.x and 1.7 (Steam and GOG), one DLL. Not VR.
