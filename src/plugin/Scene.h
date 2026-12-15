@@ -84,6 +84,10 @@ namespace Scene
 	void Open();      // shows the menu (pauses the game); the lab fades in
 	void Close();
 	bool IsOpen();
+	// the game's own sound (quieted under the lab) set back now; and checked each frame, set back if it's still down
+	// with the lab shut (both safe to call any time)
+	void RestoreGameSound();
+	void WatchGameSound();
 
 	void  Preload(const std::vector<std::string>& a_models);  // at load: the lab's meshes read in ahead
 	Id    Add(const std::string& a_model);  // meshes\-relative; hidden until placed; -1 if it couldn't load

@@ -17,6 +17,7 @@
 #include "Config.h"
 #include "Lang.h"
 #include "Rite.h"
+#include "Scene.h"
 #include "Tome.h"
 #include "Scorch.h"
 #include "Inspire.h"
@@ -85,6 +86,7 @@ namespace
 		if (!g_presentDisabled) {
 			SafeOnPresent(a_sc);
 		}
+		Scene::WatchGameSound();
 		return g_originalPresent(a_sc, a_sync, a_flags);
 	}
 
@@ -149,6 +151,7 @@ namespace
 				}
 			}
 			Rite::OnGameLoaded();
+			Scene::RestoreGameSound();  // (a save loaded mid-rite: the game's sound back)
 			break;
 		default:
 			break;

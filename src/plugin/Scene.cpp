@@ -300,7 +300,8 @@ namespace Scene
 		float                         g_fireCol[3]{ 1.0f, 0.44f, 0.13f };
 		float                         g_fireReach = 0.0f;
 		Render3D::Frame               g_place;  // (own: a place of its own)
-		bool                          g_open = false, g_shown = false;
+		std::atomic<bool>             g_open{ false };
+		bool                          g_shown = false;
 		std::chrono::steady_clock::time_point g_shownAt{};
 
 		// the camera: where it looks, how far, eased toward what's asked
@@ -327,15 +328,23 @@ namespace Scene
 		// read again soon after (the lab opened again within moments, brewing several in a row) is still on its way up
 		// and would keep the game quieter each time.
 		std::vector<std::pair<RE::BGSSoundCategory*, float>> g_hushed;
+		std::atomic<bool>                                     g_catHushed{ false };  // (g_hushed not empty: for the watchdog)
 		std::unordered_map<RE::BGSSoundCategory*, float>      g_before;  // (each category's volume before the lab)
 		std::chrono::steady_clock::time_point                 g_unhushedAt{};
 		// The game's own sound under the lab: its XAudio2 mastering voice (all the game's sound goes through it; ours has
-		// an engine of its own) faded down to the settings' Game sound, and back as it was when the lab closes. The sound
-		// categories set to 0 only reached some of it (the music played on), so they're the fallback if the voice can't
-		// be found.
-		RE::IXAudio2Voice*          g_gameVoice = nullptr;
-		float                       g_gameVoiceWas = 1.0f, g_gameVoiceNow = 1.0f;
-		bool                        g_gameDucked = false;
+		// an engine of its own) faded down to the settings' Game sound, and set back as it was when the lab closes. The
+		// sound categories set to 0 only reached some of it (the music played on), so they're the fallback if the voice
+		// can't be found.
+		//
+		// It must always come back (an earlier version could leave the game silent), so:
+		//  - the voice is looked up afresh each time (never a pointer kept from before);
+		//  - the level it's set back to is never one read while it was still quiet (a level under 5% isn't taken as the
+		//    game's own: the last good one, or full, is kept);
+		//  - it's set back on every way out: the menu hidden or force-hidden, the menu destroyed, the lab closed, a save
+		//    loaded, and a watchdog each frame (at Present) that sets it back if it's still down with the lab shut.
+		std::mutex        g_duckMtx;
+		float             g_gameVoiceWas = 1.0f, g_gameVoiceNow = 1.0f;
+		std::atomic<bool> g_gameDucked{ false };
 		RE::IXAudio2Voice* GameVoice()
 		{
 			auto* au = RE::BSAudioManager::QPlatformInstance();
@@ -347,29 +356,39 @@ namespace Scene
 		}
 		void DuckGame(bool a_on)
 		{
-			if (a_on == g_gameDucked) {
+			std::lock_guard lk(g_duckMtx);
+			if (a_on == g_gameDucked.load()) {
 				return;
 			}
+			auto* v = GameVoice();
 			if (a_on) {
-				g_gameVoice = GameVoice();
-				if (!g_gameVoice) {
+				if (!v) {
 					spdlog::warn("The game's sound couldn't be found to quiet it; its sound categories are hushed instead");
 					return;
 				}
-				g_gameVoice->GetVolume(&g_gameVoiceWas);
-				g_gameVoiceNow = g_gameVoiceWas;
+				float now = 1.0f;
+				v->GetVolume(&now);
+				if (now > 0.05f) {  // (else it's still quiet from something: keep the last good level)
+					g_gameVoiceWas = now;
+				}
+				g_gameVoiceNow = now;
 				g_gameDucked = true;
 			} else {
-				if (g_gameVoice) {
-					g_gameVoice->SetVolume(g_gameVoiceWas);
+				if (v) {
+					v->SetVolume(g_gameVoiceWas);
 				}
 				g_gameDucked = false;
-				g_gameVoice = nullptr;
+				spdlog::info("The game's sound set back to {:.0f}%", g_gameVoiceWas * 100);
 			}
 		}
 		void StepDuck(float a_dt)  // (each frame the lab's up: down to the setting over about a third of a second)
 		{
-			if (!g_gameDucked || !g_gameVoice) {
+			std::lock_guard lk(g_duckMtx);
+			if (!g_gameDucked) {
+				return;
+			}
+			auto* voice = GameVoice();
+			if (!voice) {
 				return;
 			}
 			const float want = g_gameVoiceWas * std::pow(Config::Get().gameVolume / 100.0f, 2.0f);
@@ -377,7 +396,7 @@ namespace Scene
 			const float v = std::abs(want - g_gameVoiceNow) < 0.002f ? want : g_gameVoiceNow + (want - g_gameVoiceNow) * k;
 			if (v != g_gameVoiceNow) {
 				g_gameVoiceNow = v;
-				g_gameVoice->SetVolume(v);
+				voice->SetVolume(v);
 			}
 		}
 
@@ -395,6 +414,7 @@ namespace Scene
 					g_unhushedAt = std::chrono::steady_clock::now();
 				}
 				g_hushed.clear();
+				g_catHushed = false;
 				return;
 			}
 			if (!g_hushed.empty()) {
@@ -412,6 +432,7 @@ namespace Scene
 						}
 						g_hushed.emplace_back(cat, g_before[cat]);
 						cat->SetCategoryVolume(0.0f);
+						g_catHushed = true;
 					}
 				}
 			}
@@ -1172,6 +1193,8 @@ namespace Scene
 				return m;
 			}
 
+			~LabMenu() override { HushGame(false); }  // (gone without a hide: the game's sound back all the same)
+
 			RE::UI_MESSAGE_RESULTS ProcessMessage(RE::UIMessage& a_message) override
 			{
 				switch (a_message.type.get()) {
@@ -1271,12 +1294,42 @@ namespace Scene
 		g_fireReach = 0.0f;
 		g_place = Render3D::Frame{};
 		Render3D::Clear();
+		HushGame(false);  // (at once: not only when the hide message comes round)
 		if (auto* q = RE::UIMessageQueue::GetSingleton()) {
 			q->AddMessage(kMenuName, RE::UI_MESSAGE_TYPE::kHide, nullptr);
 		}
 	}
 
 	bool IsOpen() { return g_open; }
+
+	void RestoreGameSound()
+	{
+		HushGame(false);
+	}
+
+	void WatchGameSound()
+	{
+		// (the render thread, each frame) still quiet with the lab shut a moment: set back on the main thread
+		static std::atomic<bool> s_queued{ false };
+		static auto              s_since = std::chrono::steady_clock::time_point{};
+		const bool               stuck = !g_open && (g_gameDucked || g_catHushed);
+		if (!stuck) {
+			s_since = {};
+			return;
+		}
+		const auto now = std::chrono::steady_clock::now();
+		if (s_since == std::chrono::steady_clock::time_point{}) {
+			s_since = now;
+			return;
+		}
+		if (now - s_since > std::chrono::milliseconds(300) && !s_queued.exchange(true)) {
+			spdlog::warn("The game's sound was still down after the rite closed: set back");
+			SKSE::GetTaskInterface()->AddTask([] {
+				HushGame(false);
+				s_queued = false;
+			});
+		}
+	}
 
 	void Preload(const std::vector<std::string>& a_models)
 	{
