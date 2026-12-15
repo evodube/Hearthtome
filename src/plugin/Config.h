@@ -14,8 +14,8 @@ namespace Config
 		float offsetMs = 0.0f;  // the timing calibration: + if your presses count as late (the menu's Calibrate sets it)
 
 		// sound (the settings' Sound section): the song behind the rite, the notes you play; 0..100
-		float songVolume = 100.0f;
-		float notesVolume = 100.0f;
+		float songVolume = 70.0f;
+		float notesVolume = 85.0f;
 
 		// what it earns
 		float xp = 1.0f;  // the school's skill experience for learning a tome by the rite, times this (0 none)
