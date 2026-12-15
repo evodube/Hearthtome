@@ -1,6 +1,5 @@
 {
   "name": "hearthtome",
-  "version-string": "0.1.1",
   "builtin-baseline": "ee12231b20c95013c6638d845d04c91559a1d1ff",
   "dependencies": [
     "directxmath",
@@ -12,6 +11,11 @@
     "spdlog",
     "toml11",
     "xbyak",
-    { "name": "imgui", "features": ["dx11-binding"] }
+    {
+      "name": "imgui",
+      "features": [
+        "dx11-binding"
+      ]
+    }
   ]
 }
