@@ -538,6 +538,35 @@ namespace Overlay
 	}
 
 	bool IsOpen() { return g_open.load(); }
+
+	namespace
+	{
+		ID3D11BlendState* g_addBlend = nullptr;
+		void              AddLightCb(const ImDrawList*, const ImDrawCmd*)
+		{
+			if (!g_addBlend && g_dev) {
+				D3D11_BLEND_DESC d{};
+				auto&            rt = d.RenderTarget[0];
+				rt.BlendEnable = TRUE;
+				rt.SrcBlend = D3D11_BLEND_SRC_ALPHA;
+				rt.DestBlend = D3D11_BLEND_ONE;
+				rt.BlendOp = D3D11_BLEND_OP_ADD;
+				rt.SrcBlendAlpha = D3D11_BLEND_ZERO;
+				rt.DestBlendAlpha = D3D11_BLEND_ONE;
+				rt.BlendOpAlpha = D3D11_BLEND_OP_ADD;
+				rt.RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+				if (FAILED(g_dev->CreateBlendState(&d, &g_addBlend))) {
+					g_addBlend = nullptr;
+				}
+			}
+			if (g_addBlend && g_ctx) {
+				const float f[4]{};
+				g_ctx->OMSetBlendState(g_addBlend, f, 0xFFFFFFFF);
+			}
+		}
+	}
+	void AddLight(ImDrawList* a_dl) { a_dl->AddCallback(AddLightCb, nullptr); }
+	void ResetBlend(ImDrawList* a_dl) { a_dl->AddCallback(ImDrawCallback_ResetRenderState, nullptr); }
 	void SetPadLanes(bool a_on) { g_padLanes = a_on; }
 
 	void MousePos(float& a_x, float& a_y)

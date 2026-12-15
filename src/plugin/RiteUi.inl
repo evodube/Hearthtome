@@ -14,13 +14,129 @@ ImU32 SC(float a)  // the school's colour
 	return Rgba(ht::SchoolOf(g_school).rgb, a);
 }
 
-// a stroke with a soft glow under it (the canvas's shadowBlur)
+// ---- the light: the glows are drawn on a channel of their own, added (as light is), and soft: each is a feathered
+// strip or a feathered dot whose brightness falls away smoothly to nothing at its edge (the canvas's shadowBlur, which a
+// few hard-edged strokes only stepped toward)
+ImDrawListSplitter g_split;
+bool               g_inLight = false;
+ImDrawList*        g_splitDl = nullptr;
+void BeginLight(ImDrawList* dl)
+{
+	g_splitDl = dl;
+	g_split.Split(dl, 2);
+	g_split.SetCurrentChannel(dl, 1);
+	Overlay::AddLight(dl);
+	g_split.SetCurrentChannel(dl, 0);
+	g_inLight = true;
+}
+void EndLight()
+{
+	if (!g_inLight) {
+		return;
+	}
+	g_split.SetCurrentChannel(g_splitDl, 1);
+	Overlay::ResetBlend(g_splitDl);
+	g_split.Merge(g_splitDl);
+	g_inLight = false;
+}
+// what follows goes to the light (on) or back to the shapes (off)
+void Light(ImDrawList* dl, bool on)
+{
+	if (g_inLight) {
+		g_split.SetCurrentChannel(dl, on ? 1 : 0);
+	}
+}
+
+// a feathered strip along a line (screen points): its middle this colour, fading out over a_half (screen px) either side
+// in a soft bell; joins mitred, so a closed ring or a bend stays smooth
+void SoftLine(ImDrawList* dl, const ImVec2* pts, int n, ImU32 col, float a_half, bool closed)
+{
+	if (n < 2 || a_half <= 0.1f || ((col >> IM_COL32_A_SHIFT) & 0xFF) == 0) {
+		return;
+	}
+	constexpr int   K = 7;  // across: edge .. middle .. edge
+	const float     off[K] = { -1.0f, -.62f, -.3f, 0.0f, .3f, .62f, 1.0f };
+	const float     amt[K] = { 0.0f, .14f, .55f, 1.0f, .55f, .14f, 0.0f };
+	const ImVec2    uv = ImGui::GetFontTexUvWhitePixel();
+	const int       segs = closed ? n : n - 1;
+	dl->PrimReserve(segs * (K - 1) * 6, n * K);
+	const auto      base = static_cast<ImDrawIdx>(dl->_VtxCurrentIdx);
+	for (int i = 0; i < n; ++i) {
+		// the normal: the two segments' averaged (mitred, not past 2x)
+		auto seg = [&](int a, int b) {
+			ImVec2 d(pts[b].x - pts[a].x, pts[b].y - pts[a].y);
+			const float l = std::sqrt(d.x * d.x + d.y * d.y);
+			return l > 1e-4f ? ImVec2(d.x / l, d.y / l) : ImVec2(0, 0);
+		};
+		ImVec2 d0 = i > 0 ? seg(i - 1, i) : (closed ? seg(n - 1, 0) : seg(0, 1));
+		ImVec2 d1 = i < n - 1 ? seg(i, i + 1) : (closed ? seg(n - 1, 0) : seg(n - 2, n - 1));
+		if (d0.x == 0 && d0.y == 0) {
+			d0 = d1;
+		}
+		if (d1.x == 0 && d1.y == 0) {
+			d1 = d0;
+		}
+		ImVec2      t(d0.x + d1.x, d0.y + d1.y);
+		const float tl = std::sqrt(t.x * t.x + t.y * t.y);
+		t = tl > 1e-4f ? ImVec2(t.x / tl, t.y / tl) : d1;
+		ImVec2      nn(-t.y, t.x);
+		const float dot = std::max(.5f, nn.x * -d1.y + nn.y * d1.x);
+		const float h = a_half / dot;
+		for (int k = 0; k < K; ++k) {
+			dl->PrimWriteVtx(ImVec2(pts[i].x + nn.x * h * off[k], pts[i].y + nn.y * h * off[k]), uv, Alpha(col, amt[k]));
+		}
+	}
+	for (int i = 0; i < segs; ++i) {
+		const int a = i, b = (i + 1) % n;
+		for (int k = 0; k < K - 1; ++k) {
+			const ImDrawIdx p0 = static_cast<ImDrawIdx>(base + a * K + k), p1 = static_cast<ImDrawIdx>(base + a * K + k + 1),
+							q0 = static_cast<ImDrawIdx>(base + b * K + k), q1 = static_cast<ImDrawIdx>(base + b * K + k + 1);
+			dl->PrimWriteIdx(p0), dl->PrimWriteIdx(p1), dl->PrimWriteIdx(q1);
+			dl->PrimWriteIdx(p0), dl->PrimWriteIdx(q1), dl->PrimWriteIdx(q0);
+		}
+	}
+}
+
+// a feathered dot (screen): bright in the middle, falling away to nothing at its rim
+void SoftDot(ImDrawList* dl, ImVec2 c, float r, ImU32 col)
+{
+	if (r <= 0.3f || ((col >> IM_COL32_A_SHIFT) & 0xFF) == 0) {
+		return;
+	}
+	constexpr int   N = 28, R = 4;
+	const float     rr[R] = { .22f, .45f, .72f, 1.0f };
+	const float     amt[R] = { .78f, .42f, .14f, 0.0f };
+	const ImVec2    uv = ImGui::GetFontTexUvWhitePixel();
+	dl->PrimReserve(N * 3 + N * (R - 1) * 6, 1 + N * R);
+	const auto      base = static_cast<ImDrawIdx>(dl->_VtxCurrentIdx);
+	dl->PrimWriteVtx(c, uv, col);
+	for (int k = 0; k < R; ++k) {
+		for (int i = 0; i < N; ++i) {
+			const float a = i / static_cast<float>(N) * 6.2831853f;
+			dl->PrimWriteVtx(ImVec2(c.x + std::cos(a) * r * rr[k], c.y + std::sin(a) * r * rr[k]), uv, Alpha(col, amt[k]));
+		}
+	}
+	for (int i = 0; i < N; ++i) {
+		dl->PrimWriteIdx(base), dl->PrimWriteIdx(static_cast<ImDrawIdx>(base + 1 + i)), dl->PrimWriteIdx(static_cast<ImDrawIdx>(base + 1 + (i + 1) % N));
+	}
+	for (int k = 0; k + 1 < R; ++k) {
+		for (int i = 0; i < N; ++i) {
+			const ImDrawIdx a0 = static_cast<ImDrawIdx>(base + 1 + k * N + i), a1 = static_cast<ImDrawIdx>(base + 1 + k * N + (i + 1) % N),
+							b0 = static_cast<ImDrawIdx>(base + 1 + (k + 1) * N + i), b1 = static_cast<ImDrawIdx>(base + 1 + (k + 1) * N + (i + 1) % N);
+			dl->PrimWriteIdx(a0), dl->PrimWriteIdx(a1), dl->PrimWriteIdx(b1);
+			dl->PrimWriteIdx(a0), dl->PrimWriteIdx(b1), dl->PrimWriteIdx(b0);
+		}
+	}
+}
+
+// a stroke with its soft glow (the canvas's shadowBlur: a_glow its blur, in stage px)
 void GlowLine(ImDrawList* dl, const ImVec2* pts, int n, ImU32 col, float w, float glow, ImU32 glowCol, bool closed = false)
 {
 	if (glow > 0) {
-		for (int k = 3; k >= 1; --k) {
-			dl->AddPolyline(pts, n, Alpha(glowCol, 0.16f / k), closed ? ImDrawFlags_Closed : 0, S(w + glow * k * 0.55f));
-		}
+		Light(dl, true);
+		SoftLine(dl, pts, n, Alpha(glowCol, .55f), S(w * .5f + glow), closed);
+		SoftLine(dl, pts, n, Alpha(glowCol, .35f), S(w * .5f + glow * .35f), closed);
+		Light(dl, false);
 	}
 	dl->AddPolyline(pts, n, col, closed ? ImDrawFlags_Closed : 0, S(w));
 }
@@ -47,12 +163,12 @@ void Arc(ImDrawList* dl, float x, float y, float r, float a0, float a1, ImU32 co
 	GlowLine(dl, p.data(), n, col, w, glow, glowCol);
 }
 
-// a soft radial glow (the canvas's radial gradients, lighter)
+// a soft radial glow (the canvas's radial gradients), added as light
 void Glow(ImDrawList* dl, float x, float y, float r, ImU32 col, float a)
 {
-	for (int k = 6; k >= 1; --k) {
-		dl->AddCircleFilled(P(x, y), S(r * k / 6.0f), Alpha(col, a * 0.22f), 32);
-	}
+	Light(dl, true);
+	SoftDot(dl, P(x, y), S(r), Alpha(col, a));
+	Light(dl, false);
 }
 
 // a rune (the preview's sprites): a dark diamond, its outline in the school's colour glowing, its lane's glyph; or the
@@ -113,6 +229,12 @@ void DrawSigil(ImDrawList* dl, double frac, float glow, float a)
 			}
 		}
 		GlowLine(dl, pts.data(), static_cast<int>(pts.size()), SC(.95f * a), 3, 10 + glow * 16, SC(a));
+		if (left <= 0 && frac < 1 && frac > 0) {  // where the pen is: a soft bright head
+			Light(dl, true);
+			SoftDot(dl, pts.back(), S(22 + glow * 10), SC(.55f * a));
+			SoftDot(dl, pts.back(), S(7), IM_COL32(255, 243, 226, static_cast<int>(200 * a)));
+			Light(dl, false);
+		}
 	}
 }
 
@@ -122,12 +244,20 @@ void DrawStage(ImDrawList* dl)
 	const bool   rite = g_phase == Phase::Rite || (g_phase == Phase::Result && !g_resultShown);
 	const double b = g_rite.beat();
 	const double now = g_phase == Phase::Rite ? g_H : 0.0;
-	const double pulse = g_phase == Phase::Rite && now > -b ? std::exp(-std::fmod(std::fmod(now, b) + b, b) / b * 5) : 0.0;
+	// the beat's pulse: risen into over a few hundredths of a second and let go of slowly (not a hard flash)
+	static double s_pulse = 0.0;
+	{
+		const double want = g_phase == Phase::Rite && !g_paused && now > -b ? std::exp(-std::fmod(std::fmod(now, b) + b, b) / b * 3.2) : 0.0;
+		const double fdt = std::clamp(static_cast<double>(ImGui::GetIO().DeltaTime), 0.0, 0.05);
+		s_pulse += (want - s_pulse) * (1 - std::exp(-fdt / (want > s_pulse ? .035 : .09)));
+	}
+	const double pulse = s_pulse;
 	float        ox = 0, oy = 0;
 	if (g_shake > 0 && !g_paused) {
 		ox = static_cast<float>((Rnd() - .5) * 14 * g_shake / .18), oy = static_cast<float>((Rnd() - .5) * 14 * g_shake / .18);
 	}
 	Ui::SetShake(ox, oy);
+	BeginLight(dl);
 	// motes drifting up through the light
 	for (const auto& m : g_motes) {
 		const float a = static_cast<float>(.08 + .06 * std::sin(g_vt + m.p));
@@ -221,10 +351,13 @@ void DrawStage(ImDrawList* dl)
 		}
 	}
 	// sparks
+	Light(dl, true);
 	for (const auto& p : g_parts) {
-		const float a = static_cast<float>(1 - p.t / p.life);
-		dl->AddCircleFilled(P(static_cast<float>(p.x), static_cast<float>(p.y)), S(static_cast<float>(p.s * a + .5)), SC(a), 10);
+		const float a = static_cast<float>(1 - p.t / p.life), r = static_cast<float>(p.s * a + .5);
+		SoftDot(dl, P(static_cast<float>(p.x), static_cast<float>(p.y)), S(r * 3.2f), SC(a * .55f));
+		SoftDot(dl, P(static_cast<float>(p.x), static_cast<float>(p.y)), S(r * 1.3f), SC(a));
 	}
+	Light(dl, false);
 	// the words for each rune
 	for (const auto& f : g_floats) {
 		const auto&  L = ht::LaneOf(f.l);
@@ -237,6 +370,7 @@ void DrawStage(ImDrawList* dl)
 		TextC(dl, F.m26, tx, ty, Alpha(f.col, a), t);
 	}
 	Ui::SetShake(0, 0);
+	EndLight();
 	// the floor of the screen darkened
 	dl->AddRectFilledMultiColor(P(-2000, H - 190), P(W + 2000, H + 400), IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, 184), IM_COL32(0, 0, 0, 184));
 	// Magicka nearly gone: the edges glow red

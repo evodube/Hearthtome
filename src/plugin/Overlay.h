@@ -3,6 +3,7 @@
 #pragma once
 
 struct IDXGISwapChain;
+struct ImDrawList;
 
 // The ImGui layer drawn over the game (Present hook), and the mouse and keys while the lab is open. The same plumbing
 // as Hearthsworn and Hearthframe: input arrives as the game's own events, is queued here, and is handed both to ImGui
@@ -20,7 +21,10 @@ namespace Overlay
 
 	void SetOpen(bool a_open);  // the lab opened or closed
 	bool IsOpen();
-	void SetPadLanes(bool a_on);  // the rite running: the controller's D-pad and face buttons are the lanes
+	void SetPadLanes(bool a_on);
+	// what's drawn next on this list adds light (additive blending: the rite's glows), until ResetBlend
+	void AddLight(ImDrawList* a_dl);
+	void ResetBlend(ImDrawList* a_dl);  // the rite running: the controller's D-pad and face buttons are the lanes
 
 	// For the lab, on the main thread
 	void               MousePos(float& a_x, float& a_y);
