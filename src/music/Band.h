@@ -39,7 +39,11 @@ namespace hm
 		static void Click(Mixer& a_m);
 		static void Miss(Mixer& a_m, double a_root);
 		static void Bell(Mixer& a_m, double a_f, double a_t, double a_v);  // the spell taking hold, the rite won
-		static void Fail(Mixer& a_m, double a_root);                         // the rite lost
+		static void Fail(Mixer& a_m, double a_root);                         // the rite lost (the old sound: no recordings needed)
+		// the rite's end, in the song's key: learned (a harp up two octaves of the chord, warm horns, a bell on top);
+		// failed (a low toll: two bells a semitone apart, over the bass and a taiko)
+		static void Learned(Mixer& a_m, const ht::Song& a_s, double a_t);
+		static void Failed(Mixer& a_m, const ht::Song& a_s, double a_t);
 		static void Tom(Mixer& a_m, double a_t, double a_f, double a_v, double a_dec = .45);  // the calibration's drum
 		static void Rim(Mixer& a_m, double a_t, double a_v);
 

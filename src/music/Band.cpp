@@ -73,6 +73,11 @@ namespace hm
 		};
 		const int                s = std::clamp(a_school, 0, ht::kSchools - 1);
 		std::vector<std::string> v = k[s];
+		for (const char* i : { HP, HN, BL, CB, TK }) {  // (the rite's end: Learned, Failed)
+			if (std::find(v.begin(), v.end(), i) == v.end()) {
+				v.emplace_back(i);
+			}
+		}
 		if (const int l = g_lead[s].load(); l > 0 && std::find(v.begin(), v.end(), kLeadInst[l]) == v.end()) {
 			v.emplace_back(kLeadInst[l]);
 		}
@@ -323,6 +328,26 @@ namespace hm
 		const double t = m.Now();
 		m.Noise(t, 1.4, .35, Mixer::Filt::Lowpass, 300, .8, .5);
 		m.Tone(Mixer::Wave::Saw, root, t, 1.6, .08, .5, root * .4);
+	}
+	void Band::Learned(Mixer& m, const ht::Song& s, double t)
+	{
+		auto H = [&](double st, double oct) { return s.root * oct * std::pow(2.0, st / 12); };
+		const int g[7] = { 0, 4, 7, 12, 16, 19, 24 };
+		for (int i = 0; i < 7; ++i) {
+			m.Play(HP, H(g[i], 1), t + i * .075, 2.8, .30, O(.002, .5, -.45 + i * .15, .6));
+		}
+		for (const int st : { 0, 7, 12 }) {
+			m.Play(HN, H(st, .5), t + .35, 2.6, .30, O(.25, 1.2, (st - 6) * .05, .7, 0, true));
+		}
+		m.Play(BL, H(12, 2), t + .55, 3.2, .2, O(.004, .8, .3, .8));
+	}
+	void Band::Failed(Mixer& m, const ht::Song& s, double t)
+	{
+		auto H = [&](double st, double oct) { return s.root * oct * std::pow(2.0, st / 12); };
+		m.Play(BL, H(0, 2), t, 4, .32, O(.004, 1.2, -.15, .85, .15));
+		m.Play(BL, H(1, 2), t + .02, 4, .16, O(.004, 1.2, .15, .85));
+		m.Play(CB, H(0, .5), t, 3, .36, O(.05, 1.6, 0, .5, 0, true));
+		m.Play(TK, 55.0, t, 2.2, .7, O(.004, .4, 0, .4));
 	}
 	void Band::Tom(Mixer& m, double t, double f, double v, double dec)
 	{

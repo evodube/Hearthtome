@@ -316,10 +316,9 @@ namespace Rite
 				m->SetBus(g_bus, hm::Chan::Notes, 1);
 				const double t = m->Now();
 				if (r.ok) {
-					hm::Band::Bell(*m, ht::Hz(g_rite.song(), 0, 2), t, .07);
-					hm::Band::Bell(*m, ht::Hz(g_rite.song(), 4, 2), t + .18, .05);
+					hm::Band::Learned(*m, g_rite.song(), t);
 				} else {
-					hm::Band::Fail(*m, g_rite.school().root);
+					hm::Band::Failed(*m, g_rite.song(), t);
 				}
 			}
 			Notice("", false, 0);
