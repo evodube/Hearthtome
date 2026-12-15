@@ -86,10 +86,10 @@ namespace Inspire
 
 	bool Available() { return g_item != nullptr; }
 
-	void Give(int a_percent, float a_minutes)
+	void Give(int a_percent, float a_gameHours)
 	{
 		auto* pc = RE::PlayerCharacter::GetSingleton();
-		if (!g_item || !pc || a_percent <= 0 || a_minutes <= 0) {
+		if (!g_item || !pc || a_percent <= 0 || a_gameHours <= 0) {
 			return;
 		}
 		auto* caster = pc->GetMagicCaster(RE::MagicSystem::CastingSource::kInstant);
@@ -97,7 +97,11 @@ namespace Inspire
 			return;
 		}
 		const auto  id = g_item->GetFormID();
-		const float mag = static_cast<float>(a_percent), secs = a_minutes * 60.0f;
+		// an effect counts real seconds (waiting and sleeping run it down as the game's time passes): the game's hours
+		// turned into them by the time scale (20 by default: a game hour is three real minutes, a day 72)
+		auto*       cal = RE::Calendar::GetSingleton();
+		const float scale = cal && cal->GetTimescale() > 0.0f ? cal->GetTimescale() : 20.0f;
+		const float mag = static_cast<float>(a_percent), secs = a_gameHours * 3600.0f / scale;
 		caster->CastSpellImmediate(g_item, true, pc, 1.0f, false, mag, pc);
 		Fix(id, mag, secs, 20);
 	}

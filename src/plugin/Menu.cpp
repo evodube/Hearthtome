@@ -106,7 +106,8 @@ namespace Menu
 			Hint("The school's experience for learning a tome by the rite (by the tome, the grade and the difficulty), times this. 0: none.");
 			Changed(UI::Checkbox(L("Inspired").c_str(), &v.inspire));
 			Hint("A learned rite leaves you Inspired: your Magicka regenerates faster, more the better the grade.");
-			Changed(UI::SliderFloat(L("Inspired for").c_str(), &v.inspireMinutes, 1.0f, 60.0f, "%.0f min"));
+			Changed(UI::SliderFloat(L("Inspired for").c_str(), &v.inspireHours, 1.0f, 72.0f, "%.0f h"));
+			Hint("In the game's hours (24: a day).");
 
 			UI::SeparatorText(L("Controls and look").c_str());
 			Changed(UI::SliderFloat(L("Mouse speed").c_str(), &v.mouseSpeed, 0.2f, 3.0f, "%.2f"));

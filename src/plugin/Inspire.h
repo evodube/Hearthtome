@@ -9,5 +9,5 @@ namespace Inspire
 {
 	void Find();                                      // (when the game's data has loaded)
 	bool Available();                                 // the effect was found
-	void Give(int a_percent, float a_minutes);        // (after the rite's closed)
+	void Give(int a_percent, float a_gameHours);      // (after the rite's closed)
 }

@@ -233,8 +233,8 @@ namespace Rite
 			}
 			if (g_inspire > 0) {  // (cast once the world's back)
 				const int   pct = g_inspire;
-				const float mins = Config::Get().inspireMinutes;
-				SKSE::GetTaskInterface()->AddTask([pct, mins] { Inspire::Give(pct, mins); });
+				const float hours = Config::Get().inspireHours;
+				SKSE::GetTaskInterface()->AddTask([pct, hours] { Inspire::Give(pct, hours); });
 				g_inspire = 0;
 			}
 		}

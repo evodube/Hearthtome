@@ -73,7 +73,7 @@ namespace Config
 		}
 		put("Rewards", "Experience", f(v.xp));
 		put("Rewards", "Inspired", b(v.inspire));
-		put("Rewards", "InspiredMinutes", fmt::format("{:.0f}", v.inspireMinutes));
+		put("Rewards", "InspiredHours", fmt::format("{:.0f}", v.inspireHours));
 		put("Play", "MouseSpeed", f(v.mouseSpeed));
 		put("Play", "UiScale", f(v.uiScale));
 		put("Play", "Rumble", b(v.rumble));
@@ -127,7 +127,7 @@ namespace Config
 		}
 		v.xp = std::clamp(Float("Rewards", "Experience", v.xp), 0.0f, 5.0f);
 		v.inspire = Bool("Rewards", "Inspired", v.inspire);
-		v.inspireMinutes = std::clamp(Float("Rewards", "InspiredMinutes", v.inspireMinutes), 1.0f, 60.0f);
+		v.inspireHours = std::clamp(Float("Rewards", "InspiredHours", v.inspireHours), 1.0f, 72.0f);
 		v.mouseSpeed = std::clamp(Float("Play", "MouseSpeed", v.mouseSpeed), 0.1f, 5.0f);
 		v.uiScale = std::clamp(Float("Play", "UiScale", v.uiScale), 0.5f, 2.0f);
 		v.rumble = Bool("Play", "Rumble", v.rumble);

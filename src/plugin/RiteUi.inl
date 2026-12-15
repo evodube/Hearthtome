@@ -961,8 +961,11 @@ void DrawResult(ImDrawList* dl, float a)
 				ParaL(L, TrF("+{} {} experience.", xp, Tr(sc.key)), F.l19, kTextHi);
 			}
 			if (g_inspire > 0) {
-				const int mins = static_cast<int>(std::lround(Config::Get().inspireMinutes));
-				ParaL(L, mins == 1 ? TrF("Inspired: your Magicka regenerates {}% faster for a minute.", g_inspire) : TrF("Inspired: your Magicka regenerates {}% faster for {} minutes.", g_inspire, mins), F.l19, kTextHi);
+				const int h = static_cast<int>(std::lround(Config::Get().inspireHours));
+				ParaL(L, h == 24 ? TrF("Inspired: your Magicka regenerates {}% faster for a day.", g_inspire) :
+				         h == 1  ? TrF("Inspired: your Magicka regenerates {}% faster for an hour.", g_inspire) :
+				                   TrF("Inspired: your Magicka regenerates {}% faster for {} hours.", g_inspire, h),
+					F.l19, kTextHi);
 			}
 		} else {
 			ParaL(L, reason, F.l19, kMuted);
