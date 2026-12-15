@@ -55,15 +55,19 @@ jobs:
       - name: CommonLib commit
         id: clib
         shell: pwsh
-        run: echo "sha=$(git -C extern/CommonLibSSE-NG rev-parse HEAD)" >> $env:GITHUB_OUTPUT
+        run: |
+          echo "sha=$(git -C extern/CommonLibSSE-NG rev-parse HEAD)" >> $env:GITHUB_OUTPUT
+          # the compiler goes in the build folder's key: a runner with a newer MSVC can't reuse the old precompiled headers
+          $msvc = (Get-ChildItem "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Tools\MSVC" | Sort-Object Name | Select-Object -Last 1).Name
+          echo "msvc=$msvc" >> $env:GITHUB_OUTPUT
 
       - name: Restore build folder
         id: bcache
         uses: actions/cache/restore@v4
         with:
           path: build
-          key: build-v1-${{ steps.clib.outputs.sha }}-${{ hashFiles('vcpkg.json') }}-${{ github.run_id }}
-          restore-keys: build-v1-${{ steps.clib.outputs.sha }}-${{ hashFiles('vcpkg.json') }}-
+          key: build-v2-${{ steps.clib.outputs.sha }}-${{ steps.clib.outputs.msvc }}-${{ hashFiles('vcpkg.json') }}-${{ github.run_id }}
+          restore-keys: build-v2-${{ steps.clib.outputs.sha }}-${{ steps.clib.outputs.msvc }}-${{ hashFiles('vcpkg.json') }}-
 
       - name: Date CommonLib's sources back
         shell: pwsh
@@ -90,6 +94,15 @@ jobs:
             -DVCPKG_TARGET_TRIPLET=x64-windows-static-md `
             "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded`$<`$<CONFIG:Debug>:Debug>DLL" 2>&1 | Tee-Object -FilePath logs/configure.txt
           if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      # vcpkg reinstalls its packages whenever the runner's image differs a little from the cached one's (same headers, new
+      # dates), and the new dates made MSBuild recompile all of CommonLib (20+ minutes). Same files, so date them back.
+      - name: Date vcpkg's packages back
+        if: steps.configure.outcome == 'success'
+        shell: pwsh
+        run: |
+          $old = Get-Date "2000-01-01"
+          Get-ChildItem build/vcpkg_installed -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object { $_.LastWriteTime = $old }
 
       - name: Check the renderer's shaders (fxc)
         id: shaders
@@ -134,7 +147,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: build
-          key: build-v1-${{ steps.clib.outputs.sha }}-${{ hashFiles('vcpkg.json') }}-${{ github.run_id }}
+          key: build-v2-${{ steps.clib.outputs.sha }}-${{ steps.clib.outputs.msvc }}-${{ hashFiles('vcpkg.json') }}-${{ github.run_id }}
 
       - name: Publish logs to ci-logs branch
         if: always()
