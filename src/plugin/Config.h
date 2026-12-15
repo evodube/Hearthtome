@@ -23,7 +23,7 @@ namespace Config
 		// what it earns
 		float xp = 1.0f;  // the school's skill experience for learning a tome by the rite, times this (0 none)
 		bool  inspire = true;        // a learned rite leaves you Inspired: faster Magicka regeneration, more the better the grade
-		float inspireMinutes = 5.0f;  // how long (real minutes)
+		float inspireMinutes = 60.0f;  // how long (real minutes)
 
 		// the rite
 		bool  keepOnFail = false;  // a failed rite scorches the tome instead of destroying it: read it again after a day
