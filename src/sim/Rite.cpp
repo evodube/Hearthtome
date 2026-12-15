@@ -1,6 +1,7 @@
 // Hearthtome - learn spell tomes by a rite.
 // Copyright (C) 2026 evodube. GPL-3.0 (LICENSE.txt).
 
+#include <cstdint>
 #include "Rite.h"
 
 #include <algorithm>
@@ -38,7 +39,7 @@ namespace ht
 		};
 		const Lane kLanesT[kLanes] = { { 0, -1, 'W' }, { -1, 0, 'A' }, { 0, 1, 'S' }, { 1, 0, 'D' } };
 
-		const Song kSongs[kSchools * kTiers] = {
+		const Song kSongs[kSchools * kTiers * kVariants] = {
 #include "Songs.inc"
 		};
 	}
@@ -122,9 +123,18 @@ namespace ht
 	}
 
 	// ---------------------------------------------------------------- songs
-	const Song& SongOf(int a_school, int a_tier)
+	const Song& SongOf(int a_school, int a_tier, int a_variant)
 	{
-		return kSongs[std::clamp(a_school, 0, kSchools - 1) * kTiers + std::clamp(a_tier, 0, kTiers - 1)];
+		return kSongs[(std::clamp(a_school, 0, kSchools - 1) * kTiers + std::clamp(a_tier, 0, kTiers - 1)) * kVariants + std::clamp(a_variant, 0, kVariants - 1)];
+	}
+	int VariantOf(const char* a_name)
+	{
+		std::uint32_t h = 0x811c9dc5u;
+		for (const char* p = a_name ? a_name : ""; *p; ++p) {
+			h ^= static_cast<unsigned char>(*p);
+			h *= 16777619u;
+		}
+		return static_cast<int>(h % kVariants);
 	}
 	double Semi(const Song& a_s, int d)
 	{
@@ -258,7 +268,7 @@ namespace ht
 	}
 
 	// ---------------------------------------------------------------- the rite
-	void Rite::Begin(int a_school, int a_tier, int a_diff, int a_skill, double a_window)
+	void Rite::Begin(int a_school, int a_tier, int a_diff, int a_skill, double a_window, int a_variant)
 	{
 		*this = Rite{};
 		m_school = std::clamp(a_school, 0, kSchools - 1), m_tier = std::clamp(a_tier, 0, kTiers - 1), m_diff = std::clamp(a_diff, 0, kDiffs - 1);
@@ -271,7 +281,7 @@ namespace ht
 		m_f = Clamp(1 + gap / 150.0, .75, 1.3) * D.cost;
 		m_pw = .115 * m_ws, m_gw = .23 * m_ws;
 		m_appr = T.appr * D.appr;
-		m_song = &SongOf(m_school, m_tier);
+		m_song = &SongOf(m_school, m_tier, a_variant);
 		m_chart = MakeChart(*m_song, m_tier, m_diff);
 		m_max = 0;
 		for (const auto& n : m_chart.notes) {

@@ -46,6 +46,7 @@ namespace Rite
 		std::string     g_spell;
 		RE::ActorValue  g_av = RE::ActorValue::kAlteration;
 		int             g_school = 0, g_tier = 0, g_skill = 0, g_diff = 1;
+		int             g_variant = 0;  // which of the tome's four songs (fixed by the spell's name)
 		bool            g_used = false;
 		bool            g_keep = false;   // this rite's tome is scorched, not lost, if it fails (the setting as it began)
 		int             g_inspire = 0;    // Inspired's strength (%), given once the rite's closed
@@ -85,6 +86,25 @@ namespace Rite
 		bool              g_intro = false;
 		double            g_outro = -1.0;
 		bool Calm() { return Config::Get().reduceFlash; }
+		// the spell into your hands (a learned rite's end): the sigil, finished, held a moment, then shrinking to a point
+		// of light that drops off the bottom of the screen before the result's page
+		double g_finishAt = -10.0;
+		struct Flight
+		{
+			float sc = 1, dy = 0, a = 1, flare = 0;
+			double e = 0;  // how far along (eased)
+		};
+		Flight SigilFlight()
+		{
+			const double k = std::clamp((g_vt - g_finishAt - .15) / .6, 0.0, 1.0), e = k * k;
+			Flight f;
+			f.e = e;
+			f.sc = static_cast<float>(1 - .94 * e);
+			f.dy = static_cast<float>(e * (H + 60 - CY));
+			f.a = static_cast<float>(1 - std::clamp((k - .85) / .15, 0.0, 1.0));
+			f.flare = static_cast<float>(std::clamp((g_vt - g_finishAt) / .15, 0.0, 1.0) * (1 - e) * .8);
+			return f;
+		}
 		struct Floaty
 		{
 			int         l;
@@ -224,7 +244,7 @@ namespace Rite
 		{
 			auto* m = M();
 			ClickSound();
-			g_rite.Begin(g_school, g_tier, g_diff, g_skill, Config::Get().timingWindow / 100.0);
+			g_rite.Begin(g_school, g_tier, g_diff, g_skill, Config::Get().timingWindow / 100.0, g_variant);
 			g_ht.assign(g_rite.notes().size(), { 0, 0 });
 			// the tome is used up now, whether it's passed or not (unless a failure only scorches it: then at the end)
 			g_keep = Config::Get().keepOnFail;
@@ -330,7 +350,7 @@ namespace Rite
 				if (!pc->HasSpell(g_read.spell)) {
 					pc->AddSpell(g_read.spell);
 				}
-				const float xp = static_cast<float>(r.xp * Config::Get().xp);
+				const float xp = g_av == RE::ActorValue::kNone ? 0.0f : static_cast<float>(r.xp * Config::Get().xp);  // (a spell of no school: none)
 				if (xp > 0) {
 					pc->AddSkillExperience(g_av, xp);
 				}
@@ -375,7 +395,8 @@ namespace Rite
 				}
 			}
 			g_phase = Phase::Result;
-			g_resultAt = g_vt + (r.ok ? .7 : .9);
+			g_finishAt = g_vt;
+			g_resultAt = g_vt + (r.ok ? .95 : .9);  // (learned: once the sigil's gone into your hands)
 			g_resultShown = false;
 			Overlay::SetPadLanes(false);
 		}
@@ -797,6 +818,16 @@ namespace Rite
 				g_pulse += (want - g_pulse) * (1 - std::exp(-dt / (want > g_pulse ? .035 : .09)));
 			}
 			g_rings.erase(std::remove_if(g_rings.begin(), g_rings.end(), [&](Ring& r) { return (r.t += pdt) >= (r.l == -2 ? .6 : .45); }), g_rings.end());
+			// the sigil's trail as it drops
+			if (g_phase == Phase::Result && g_rite.result().ok && !Calm() && pdt > 0) {
+				const auto f = SigilFlight();
+				if (f.e > 0 && f.a > .05f) {
+					for (int i = 0; i < 2; ++i) {
+						const double a = Rnd() * kPi * 2, v = 30 + Rnd() * 50;
+						g_parts.push_back({ CX + (Rnd() - .5) * 20 * f.sc, CY + f.dy, std::cos(a) * v, std::sin(a) * v - 60, .35 + Rnd() * .3, 0, 1.5 + Rnd() * 2, -1 });
+					}
+				}
+			}
 			g_missDim += ((rite ? Clamp((g_rite.missRun() - 2) / 3.0, 0, 1) : 0) - g_missDim) * (1 - std::exp(-dt / .25));
 			for (auto& f : g_gflash) {
 				f = static_cast<float>(std::max(0.0, f - pdt * 5));
@@ -852,25 +883,47 @@ namespace Rite
 			return;
 		}
 		g_read = a_read;
+		// the spell's name (a mod's spell may have none: then the tome's)
 		g_spell = a_read.spell->GetName();
-		const auto* fx = a_read.spell->GetAVEffect();
+		if (g_spell.empty() && a_read.book) {
+			g_spell = a_read.book->GetName();
+		}
+		if (g_spell.empty()) {
+			g_spell = Tr("an unnamed spell");
+		}
+		// its school: the costliest effect's, else the first effect that has one (any mod's tome works the same way)
+		auto schoolOf = [](RE::ActorValue a) {
+			switch (a) {
+			case RE::ActorValue::kDestruction: return 0;
+			case RE::ActorValue::kAlteration: return 1;
+			case RE::ActorValue::kConjuration: return 2;
+			case RE::ActorValue::kIllusion: return 3;
+			case RE::ActorValue::kRestoration: return 4;
+			default: return -1;
+			}
+		};
+		const RE::EffectSetting* fx = a_read.spell->GetAVEffect();
+		if (!fx || schoolOf(fx->GetMagickSkill()) < 0) {
+			for (const auto* e : a_read.spell->effects) {
+				if (e && e->baseEffect && schoolOf(e->baseEffect->GetMagickSkill()) >= 0) {
+					fx = e->baseEffect;
+					break;
+				}
+			}
+		}
 		g_av = fx ? fx->GetMagickSkill() : RE::ActorValue::kNone;
-		switch (g_av) {
-		case RE::ActorValue::kDestruction: g_school = 0; break;
-		case RE::ActorValue::kAlteration: g_school = 1; break;
-		case RE::ActorValue::kConjuration: g_school = 2; break;
-		case RE::ActorValue::kIllusion: g_school = 3; break;
-		case RE::ActorValue::kRestoration: g_school = 4; break;
-		default:
-			g_school = 1;
-			g_av = RE::ActorValue::kAlteration;
-			break;
+		g_school = schoolOf(g_av);
+		if (g_school < 0) {  // no school at all: a school's songs all the same (by its name), and no school's experience
+			g_av = RE::ActorValue::kNone;
+			g_school = static_cast<int>(std::hash<std::string>{}(g_spell) % ht::kSchools);
 		}
 		g_tier = ht::TierForSkill(fx ? fx->GetMinimumSkillLevel() : 0);
-		g_skill = static_cast<int>(pc->AsActorValueOwner()->GetActorValue(g_av));
+		g_skill = g_av == RE::ActorValue::kNone ? ht::TierOf(g_tier).req : static_cast<int>(pc->AsActorValueOwner()->GetActorValue(g_av));
+		g_variant = ht::VariantOf(g_spell.c_str());
 		g_diff = std::clamp(Config::Get().difficulty, 0, 3);
 		Audio::Want(hm::BandOf(g_school));
-		spdlog::info("The tome of {}: {} {}, your skill {}", g_spell, ht::SchoolOf(g_school).key, ht::TierOf(g_tier).name, g_skill);
+		spdlog::info("The tome of {} ({}): {} {}, song {} ({}), your skill {}", g_spell, a_read.spell->GetFile(0) ? a_read.spell->GetFile(0)->GetFilename() : std::string_view("?"), ht::SchoolOf(g_school).key,
+			ht::TierOf(g_tier).name, g_variant + 1, ht::SongOf(g_school, g_tier, g_variant).name, g_skill);
 		Open();
 	}
 

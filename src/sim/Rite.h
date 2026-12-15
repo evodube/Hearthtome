@@ -70,7 +70,9 @@ namespace ht
 		std::vector<int>         prog;     // the chord (a degree) under each bar
 		std::vector<std::string> mel;      // a bar each: "degree,eighths,level" tokens, r = rest
 	};
-	const Song& SongOf(int a_school, int a_tier);
+	constexpr int kVariants = 4;  // songs a tome (a school and tier): which one a spell plays is fixed by its name
+	const Song&   SongOf(int a_school, int a_tier, int a_variant = 0);
+	int           VariantOf(const char* a_spellName);  // (FNV-1a of its UTF-8 bytes, mod kVariants: the preview's variantOf)
 	double      Semi(const Song& a_s, int a_degree);
 	double      Hz(const Song& a_s, int a_degree, double a_oct);
 	std::array<double, 3> Triad(const Song& a_s, int a_chord, double a_oct);
@@ -144,7 +146,7 @@ namespace ht
 	public:
 		// a_skill: the player's skill in the school
 		// a_window: the timing's forgiveness (1 .. 1.5, the windows widened by it)
-		void Begin(int a_school, int a_tier, int a_diff, int a_skill, double a_window = 1.0);
+		void Begin(int a_school, int a_tier, int a_diff, int a_skill, double a_window = 1.0, int a_variant = 0);
 
 		// a_now: the judge's clock (song seconds of what's being heard, less the calibration)
 		void Update(double a_now, double a_dt);

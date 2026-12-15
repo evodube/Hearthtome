@@ -306,14 +306,14 @@ void Rune(ImDrawList* dl, int lane, float cx, float cy, float scale, float alpha
 }
 
 // the sigil: all of it faint, then as much as is learned, glowing
-void DrawSigil(ImDrawList* dl, double frac, float glow, float a)
+void DrawSigil(ImDrawList* dl, double frac, float glow, float a, float ox = 0, float oy = 0, float sc = 1)
 {
 	double      len = 0;
 	const auto& sig = ht::Sigil(g_school, &len);
 	for (const auto& p : sig) {
 		std::vector<ImVec2> pts;
 		for (const auto& v : p) {
-			pts.push_back(P(CX + static_cast<float>(v[0]), CY + static_cast<float>(v[1])));
+			pts.push_back(P(CX + ox + static_cast<float>(v[0]) * sc, CY + oy + static_cast<float>(v[1]) * sc));
 		}
 		dl->AddPolyline(pts.data(), static_cast<int>(pts.size()), SC(.1f * a), 0, S(2));
 	}
@@ -322,15 +322,15 @@ void DrawSigil(ImDrawList* dl, double frac, float glow, float a)
 		if (left <= 0) {
 			break;
 		}
-		std::vector<ImVec2> pts{ P(CX + static_cast<float>(p[0][0]), CY + static_cast<float>(p[0][1])) };
+		std::vector<ImVec2> pts{ P(CX + ox + static_cast<float>(p[0][0]) * sc, CY + oy + static_cast<float>(p[0][1]) * sc) };
 		for (std::size_t i = 1; i < p.size(); ++i) {
 			const double d = std::hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
 			if (left >= d) {
-				pts.push_back(P(CX + static_cast<float>(p[i][0]), CY + static_cast<float>(p[i][1])));
+				pts.push_back(P(CX + ox + static_cast<float>(p[i][0]) * sc, CY + oy + static_cast<float>(p[i][1]) * sc));
 				left -= d;
 			} else {
 				const double t = left / d;
-				pts.push_back(P(CX + static_cast<float>(p[i - 1][0] + (p[i][0] - p[i - 1][0]) * t), CY + static_cast<float>(p[i - 1][1] + (p[i][1] - p[i - 1][1]) * t)));
+				pts.push_back(P(CX + ox + static_cast<float>(p[i - 1][0] + (p[i][0] - p[i - 1][0]) * t) * sc, CY + oy + static_cast<float>(p[i - 1][1] + (p[i][1] - p[i - 1][1]) * t) * sc));
 				left = 0;
 				break;
 			}
@@ -393,7 +393,21 @@ void DrawStage(ImDrawList* dl)
 	Circle(dl, CX, CY, RH - 12, IM_COL32(196, 148, 106, static_cast<int>(.35f * 255 * A)), 1);
 	// the sigil
 	const bool showSig = g_phase == Phase::Rite || g_phase == Phase::Result;
-	DrawSigil(dl, showSig ? g_sf : 0.0, static_cast<float>((showSig ? g_rite.res() : 0) + pulse * .3), A);
+	if (g_phase == Phase::Result && g_rite.result().ok) {
+		// the spell into your hands: the finished sigil holds a moment, then shrinks to a point of light and drops away
+		const auto f = SigilFlight();
+		if (f.a > .01f) {
+			DrawSigil(dl, 1.0, static_cast<float>(1 + (Calm() ? 0 : f.flare)), A * f.a, 0, f.dy, f.sc);
+			if (f.e > 0) {
+				Light(dl, true);
+				SoftDot(dl, P(CX, CY + f.dy), S(26 + 40 * (1 - f.sc)), SC(.55f * A * f.a));
+				SoftDot(dl, P(CX, CY + f.dy), S(8), IM_COL32(255, 243, 226, static_cast<int>(220 * A * f.a)));
+				Light(dl, false);
+			}
+		}
+	} else {
+		DrawSigil(dl, showSig ? g_sf : 0.0, static_cast<float>((showSig ? g_rite.res() : 0) + pulse * .3), A);
+	}
 	if (g_phase == Phase::Menu || g_phase == Phase::Cal) {
 		DrawSigil(dl, 1.0, 0, static_cast<float>(.25 + .1 * std::sin(g_vt * 1.5)) * A);
 	}
@@ -685,7 +699,7 @@ void DrawMenu(ImDrawList* dl, float a)
 	const auto& sc = ht::SchoolOf(g_school);
 	const auto& T = ht::TierOf(g_tier);
 	const auto& D = ht::DiffOf(g_diff);
-	const auto& song = ht::SongOf(g_school, g_tier);
+	const auto& song = ht::SongOf(g_school, g_tier, g_variant);
 	const int   gap = T.req - g_skill;
 	const float pw = 780, px = W / 2 - pw / 2, padX = 56;
 	static const char* kDesc[4] = {

@@ -33,15 +33,17 @@ namespace
 		bool first = true;
 		for (int s = 0; s < kSchools; ++s) {
 			for (int t = 0; t < kTiers; ++t) {
-				for (int d = 0; d < kDiffs; ++d) {
-					const auto c = MakeChart(SongOf(s, t), t, d);
-					std::printf("%s\"%s%d%d\":{\"N\":%d,\"notes\":[", first ? "" : ",", SchoolOf(s).key, t, d, c.bars);
-					first = false;
-					for (std::size_t i = 0; i < c.notes.size(); ++i) {
-						const auto& n = c.notes[i];
-						std::printf("%s[%.6f,%d,%.4f,%.6f,%.6f]", i ? "," : "", n.t, n.lane, n.f, n.len, n.end);
+				for (int v = 0; v < kVariants; ++v) {
+					for (int d = 0; d < kDiffs; ++d) {
+						const auto c = MakeChart(SongOf(s, t, v), t, d);
+						std::printf("%s\"%s%d%d%d\":{\"N\":%d,\"notes\":[", first ? "" : ",", SchoolOf(s).key, t, v, d, c.bars);
+						first = false;
+						for (std::size_t i = 0; i < c.notes.size(); ++i) {
+							const auto& n = c.notes[i];
+							std::printf("%s[%.6f,%d,%.4f,%.6f,%.6f]", i ? "," : "", n.t, n.lane, n.f, n.len, n.end);
+						}
+						std::printf("]}");
 					}
-					std::printf("]}");
 				}
 			}
 		}
@@ -104,26 +106,26 @@ int main(int argc, char** argv)
 		DumpCharts();
 		return 0;
 	}
-	// the songs: 25, each with runes on three lanes at least (as the preview's)
+	// the songs: 100, each with runes on three lanes at least (as the preview's)
 	for (int s = 0; s < kSchools; ++s) {
-		for (int t = 0; t < kTiers; ++t) {
-			const auto c = MakeChart(SongOf(s, t), t, 1);
+		for (int t = 0; t < kTiers * kVariants; ++t) {
+			const auto c = MakeChart(SongOf(s, t / kVariants, t % kVariants), t / kVariants, 1);
 			int        lanes[4]{};
 			for (const auto& n : c.notes) {
 				++lanes[n.lane];
 			}
 			char what[160];
-			std::snprintf(what, sizeof what, "%s %s: %d bars, %zu runes on Medium (lanes %d/%d/%d/%d)", SchoolOf(s).key, TierOf(t).name, c.bars, c.notes.size(), lanes[0], lanes[1], lanes[2], lanes[3]);
+			std::snprintf(what, sizeof what, "%s %s song %d: %d bars, %zu runes on Medium (lanes %d/%d/%d/%d)", SchoolOf(s).key, TierOf(t / kVariants).name, t % kVariants + 1, c.bars, c.notes.size(), lanes[0], lanes[1], lanes[2], lanes[3]);
 			Check(c.notes.size() > 10 && (lanes[0] > 0) + (lanes[1] > 0) + (lanes[2] > 0) + (lanes[3] > 0) >= 3, what);
 		}
 	}
 	// harder difficulties never have fewer runes than easier ones
 	bool more = true;
 	for (int s = 0; s < kSchools; ++s) {
-		for (int t = 0; t < kTiers; ++t) {
+		for (int t = 0; t < kTiers * kVariants; ++t) {
 			std::size_t last = 0;
 			for (int d = 0; d < kDiffs; ++d) {
-				const auto n = MakeChart(SongOf(s, t), t, d).notes.size();
+				const auto n = MakeChart(SongOf(s, t / kVariants, t % kVariants), t / kVariants, d).notes.size();
 				more = more && n >= last;
 				last = n;
 			}
