@@ -664,6 +664,17 @@ namespace hm
 		in.norm = most > 0 ? 1 / most : 1;
 	}
 
+	bool Mixer::Range(const std::string& a_inst, int& a_lo, int& a_hi) const
+	{
+		std::lock_guard lk(m_i->instMtx);
+		const auto      it = m_i->inst.find(a_inst);
+		if (it == m_i->inst.end() || it->second.notes.empty()) {
+			return false;
+		}
+		a_lo = it->second.notes.begin()->first, a_hi = it->second.notes.rbegin()->first;
+		return true;
+	}
+
 	void Mixer::Drop(const std::string& a_inst)
 	{
 		std::lock_guard lk(m_i->instMtx);

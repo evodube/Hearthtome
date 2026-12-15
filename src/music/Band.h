@@ -10,8 +10,14 @@
 // backing swells with the rite's chain (its resonance). Plays into a Mixer on its clock.
 namespace hm
 {
-	// the recordings each school's band needs (instruments\<name>\<midi>.mp3)
-	const std::vector<std::string>& BandOf(int a_school);
+	// the recordings each school's band needs (instruments\<name>\<midi>.mp3), with the lead picked for it
+	std::vector<std::string> BandOf(int a_school);
+
+	// the leads a school's notes can be played with (the settings' Instruments): 0 the school's own
+	inline constexpr int kLeads = 8;
+	const char*          LeadName(int a_lead);   // "The school's own", "Fiddle", "Lute" ...
+	const char*          LeadKey(int a_lead);    // its INI word: Default, Fiddle, Lute, EnglishHorn ...
+	const char*          LeadWordsFor(int a_school, const char* a_songInst);  // "a fiddle" ... (the menu's "led by")
 
 	class Band
 	{
@@ -27,6 +33,7 @@ namespace hm
 
 		// the choir's and the voices' level (the settings' Choir volume), 0..1 (heard as v^2, as the other volumes)
 		static void SetChoir(double a_v01);
+		static void SetLead(int a_school, int a_lead);  // the lead picked for a school (0 its own)
 
 		// the rite's own sounds (on the notes channel)
 		static void Click(Mixer& a_m);

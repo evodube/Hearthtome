@@ -37,6 +37,11 @@ for fn in ("DiffWord", "LeadWords"):
 for m in re.finditer(r'grade = ' + lit, sim):
     add(m.group(1))
 add("Failed")
+band = (root / "src" / "music" / "Band.cpp").read_text(encoding="utf-8")
+for arr in ("kLeadName", "kLeadWords"):
+    body = re.search(arr + r"\[kLeads\]\s*=\s*\{(.*?)\};", band, re.S).group(1)
+    for m in re.finditer(lit, body):
+        add(m.group(1))
 songs = json.loads((root / "assets" / "songs" / "songs.json").read_text(encoding="utf-8"))
 for school in songs.values():
     for s in school:

@@ -7,6 +7,7 @@
 #include "Audio.h"
 #include "Config.h"
 #include "Lang.h"
+#include "../music/Band.h"
 
 #define _SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING
 #include "SKSEMenuFramework.h"
@@ -62,6 +63,27 @@ namespace Menu
 				Audio::ApplyVolumes();
 			}
 			Hint("The notes you play as you speak each rune.");
+
+			UI::SeparatorText(L("Instruments").c_str());
+			{
+				static const char* schools[5] = { N_("Destruction"), N_("Alteration"), N_("Conjuration"), N_("Illusion"), N_("Restoration") };
+				for (int k = 0; k < 5; ++k) {
+					const int cur = std::clamp(v.lead[k], 0, hm::kLeads - 1);
+					if (UI::BeginCombo(L(schools[k]).c_str(), Tr(hm::LeadName(cur)).c_str())) {
+						for (int l = 0; l < hm::kLeads; ++l) {
+							UI::PushID(l);
+							if (UI::Selectable(Tr(hm::LeadName(l)).c_str(), cur == l)) {
+								v.lead[k] = l;
+								g_dirty = true;
+								Audio::ApplyVolumes();
+							}
+							UI::PopID();
+						}
+						UI::EndCombo();
+					}
+				}
+				Hint("The instrument each school plays your notes with. Swap one you find grating.");
+			}
 
 			UI::SeparatorText(L("Rite").c_str());
 			Changed(UI::Checkbox(L("Learn spell tomes by the rite").c_str(), &v.enabled));

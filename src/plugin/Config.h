@@ -16,7 +16,8 @@ namespace Config
 		// sound (the settings' Sound section): the song behind the rite, the notes you play; 0..100
 		float songVolume = 70.0f;
 		float notesVolume = 85.0f;
-		float choirVolume = 100.0f;  // the song's choir and voices (the "aah"s), within the song: 0 mutes them
+		float choirVolume = 100.0f;
+		int   lead[5]{};  // the instrument each school plays your notes with: 0 its own, then Fiddle, Lute, English horn, Flute, Harp, Cello, Horn  // the song's choir and voices (the "aah"s), within the song: 0 mutes them
 
 		// what it earns
 		float xp = 1.0f;  // the school's skill experience for learning a tome by the rite, times this (0 none)

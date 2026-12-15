@@ -811,6 +811,9 @@ namespace Rite
 		if (g_phase == Phase::Cal) {
 			CalFrame();
 		}
+		if (g_phase == Phase::Menu) {
+			Audio::Want(hm::BandOf(g_school));  // (a lead just picked in the settings: read in)
+		}
 		Overlay::SetPadLanes(g_phase == Phase::Rite && !g_paused);
 		StepVisuals(dt);
 		// the hall

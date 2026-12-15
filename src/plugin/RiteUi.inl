@@ -47,29 +47,46 @@ void Light(ImDrawList* dl, bool on)
 	}
 }
 
-// a feathered strip along a line (screen points): its middle this colour, fading out over a_half (screen px) either side
-// in a soft bell; joins mitred, so a closed ring or a bend stays smooth
-void SoftLine(ImDrawList* dl, const ImVec2* pts, int n, ImU32 col, float a_half, bool closed)
+// The glow's falloff: a bell (a gaussian, 0 at the rim), sampled finely so it has no visible steps
+constexpr int kBell = 9;  // samples from the middle (0) to the rim (1)
+float         BellAt(int i) { return i >= kBell - 1 ? 0.0f : std::exp(-std::pow(i / float(kBell - 1) * 2.1f, 2.0f)); }
+float         BellX(int i) { return i / float(kBell - 1); }
+
+// a glow's colour at a strength: on the light channel (where it's blended by "lighten", the brighter wins) its colour
+// is premultiplied; elsewhere (the calibration's page) an ordinary see-through colour
+ImU32 LightCol(ImU32 col, float k)
 {
-	if (n < 2 || a_half <= 0.1f || ((col >> IM_COL32_A_SHIFT) & 0xFF) == 0) {
+	const float a = ((col >> IM_COL32_A_SHIFT) & 0xFF) / 255.0f * k;
+	if (!g_inLight) {
+		return Alpha(col, k);
+	}
+	const int r = static_cast<int>(((col >> IM_COL32_R_SHIFT) & 0xFF) * a), g = static_cast<int>(((col >> IM_COL32_G_SHIFT) & 0xFF) * a),
+			  b = static_cast<int>(((col >> IM_COL32_B_SHIFT) & 0xFF) * a);
+	return IM_COL32(r, g, b, 255);
+}
+
+// one run of a feathered strip: rows across of the bell, mitred at gentle bends, a round end (the same bell) at each
+// end that isn't joined round
+void SoftRun(ImDrawList* dl, const ImVec2* pts, int n, ImU32 col, float h, bool closed)
+{
+	if (n < 2) {
 		return;
 	}
-	constexpr int   K = 7;  // across: edge .. middle .. edge
-	const float     off[K] = { -1.0f, -.62f, -.3f, 0.0f, .3f, .62f, 1.0f };
-	const float     amt[K] = { 0.0f, .14f, .55f, 1.0f, .55f, .14f, 0.0f };
-	const ImVec2    uv = ImGui::GetFontTexUvWhitePixel();
-	const int       segs = closed ? n : n - 1;
+	constexpr int K = kBell * 2 - 1;  // across: rim .. middle .. rim
+	const ImVec2  uv = ImGui::GetFontTexUvWhitePixel();
+	auto          off = [](int k) { return k < kBell ? -BellX(kBell - 1 - k) : BellX(k - (kBell - 1)); };
+	auto          amt = [](int k) { return BellAt(std::abs(k - (kBell - 1))); };
+	auto          dir = [&](int a, int b) {
+        ImVec2      d(pts[b].x - pts[a].x, pts[b].y - pts[a].y);
+        const float l = std::sqrt(d.x * d.x + d.y * d.y);
+        return l > 1e-4f ? ImVec2(d.x / l, d.y / l) : ImVec2(0, 0);
+	};
+	const int segs = closed ? n : n - 1;
 	dl->PrimReserve(segs * (K - 1) * 6, n * K);
-	const auto      base = static_cast<ImDrawIdx>(dl->_VtxCurrentIdx);
+	const auto base = static_cast<ImDrawIdx>(dl->_VtxCurrentIdx);
 	for (int i = 0; i < n; ++i) {
-		// the normal: the two segments' averaged (mitred, not past 2x)
-		auto seg = [&](int a, int b) {
-			ImVec2 d(pts[b].x - pts[a].x, pts[b].y - pts[a].y);
-			const float l = std::sqrt(d.x * d.x + d.y * d.y);
-			return l > 1e-4f ? ImVec2(d.x / l, d.y / l) : ImVec2(0, 0);
-		};
-		ImVec2 d0 = i > 0 ? seg(i - 1, i) : (closed ? seg(n - 1, 0) : seg(0, 1));
-		ImVec2 d1 = i < n - 1 ? seg(i, i + 1) : (closed ? seg(n - 1, 0) : seg(n - 2, n - 1));
+		ImVec2 d0 = i > 0 ? dir(i - 1, i) : (closed ? dir(n - 1, 0) : dir(0, 1));
+		ImVec2 d1 = i < n - 1 ? dir(i, i + 1) : (closed ? dir(n - 1, 0) : dir(n - 2, n - 1));
 		if (d0.x == 0 && d0.y == 0) {
 			d0 = d1;
 		}
@@ -79,52 +96,132 @@ void SoftLine(ImDrawList* dl, const ImVec2* pts, int n, ImU32 col, float a_half,
 		ImVec2      t(d0.x + d1.x, d0.y + d1.y);
 		const float tl = std::sqrt(t.x * t.x + t.y * t.y);
 		t = tl > 1e-4f ? ImVec2(t.x / tl, t.y / tl) : d1;
-		ImVec2      nn(-t.y, t.x);
-		const float dot = std::max(.5f, nn.x * -d1.y + nn.y * d1.x);
-		const float h = a_half / dot;
+		const ImVec2 nn(-t.y, t.x);
+		const float  m = h / std::max(.7f, nn.x * -d1.y + nn.y * d1.x);
 		for (int k = 0; k < K; ++k) {
-			dl->PrimWriteVtx(ImVec2(pts[i].x + nn.x * h * off[k], pts[i].y + nn.y * h * off[k]), uv, Alpha(col, amt[k]));
+			dl->PrimWriteVtx(ImVec2(pts[i].x + nn.x * m * off(k), pts[i].y + nn.y * m * off(k)), uv, LightCol(col, amt(k)));
 		}
 	}
 	for (int i = 0; i < segs; ++i) {
 		const int a = i, b = (i + 1) % n;
 		for (int k = 0; k < K - 1; ++k) {
-			const ImDrawIdx p0 = static_cast<ImDrawIdx>(base + a * K + k), p1 = static_cast<ImDrawIdx>(base + a * K + k + 1),
-							q0 = static_cast<ImDrawIdx>(base + b * K + k), q1 = static_cast<ImDrawIdx>(base + b * K + k + 1);
+			const auto p0 = static_cast<ImDrawIdx>(base + a * K + k), p1 = static_cast<ImDrawIdx>(base + a * K + k + 1), q0 = static_cast<ImDrawIdx>(base + b * K + k),
+					   q1 = static_cast<ImDrawIdx>(base + b * K + k + 1);
 			dl->PrimWriteIdx(p0), dl->PrimWriteIdx(p1), dl->PrimWriteIdx(q1);
 			dl->PrimWriteIdx(p0), dl->PrimWriteIdx(q1), dl->PrimWriteIdx(q0);
 		}
 	}
+	if (closed) {
+		return;
+	}
+	// the round ends: half a disc of the same bell
+	auto cap = [&](ImVec2 c, ImVec2 out) {
+		constexpr int A = 14;
+		dl->PrimReserve(A * 3 + A * (kBell - 2) * 6, 1 + (A + 1) * (kBell - 1));
+		const auto b0 = static_cast<ImDrawIdx>(dl->_VtxCurrentIdx);
+		dl->PrimWriteVtx(c, uv, LightCol(col, 1.0f));
+		const float a0 = std::atan2(out.y, out.x) - 1.5707963f;
+		for (int r = 1; r < kBell; ++r) {
+			for (int j = 0; j <= A; ++j) {
+				const float a = a0 + 3.1415926f * j / A;
+				dl->PrimWriteVtx(ImVec2(c.x + std::cos(a) * h * BellX(r), c.y + std::sin(a) * h * BellX(r)), uv, LightCol(col, BellAt(r)));
+			}
+		}
+		auto at = [&](int r, int j) { return static_cast<ImDrawIdx>(b0 + 1 + (r - 1) * (A + 1) + j); };
+		for (int j = 0; j < A; ++j) {
+			dl->PrimWriteIdx(b0), dl->PrimWriteIdx(at(1, j)), dl->PrimWriteIdx(at(1, j + 1));
+		}
+		for (int r = 1; r + 1 < kBell; ++r) {
+			for (int j = 0; j < A; ++j) {
+				dl->PrimWriteIdx(at(r, j)), dl->PrimWriteIdx(at(r, j + 1)), dl->PrimWriteIdx(at(r + 1, j + 1));
+				dl->PrimWriteIdx(at(r, j)), dl->PrimWriteIdx(at(r + 1, j + 1)), dl->PrimWriteIdx(at(r + 1, j));
+			}
+		}
+	};
+	const ImVec2 ds = dir(0, 1), de = dir(n - 2, n - 1);
+	cap(pts[0], ImVec2(-ds.x, -ds.y));
+	cap(pts[n - 1], de);
 }
 
-// a feathered dot (screen): bright in the middle, falling away to nothing at its rim
+// a feathered strip along a line (screen points): its middle this colour, falling away in a bell to nothing at a_half
+// (screen px) either side; bent sharply (a triangle's corner, a star's point) it's taken apart there and each piece
+// given round ends, so a corner glows round instead of in a point
+void SoftLine(ImDrawList* dl, const ImVec2* pts, int n, ImU32 col, float a_half, bool closed)
+{
+	if (n < 2 || a_half <= 0.1f || ((col >> IM_COL32_A_SHIFT) & 0xFF) == 0) {
+		return;
+	}
+	auto sharp = [&](int i) {  // the bend at point i (closed: any point; open: inner points)
+		const ImVec2 a = pts[(i - 1 + n) % n], b = pts[i], c = pts[(i + 1) % n];
+		ImVec2       u(b.x - a.x, b.y - a.y), v(c.x - b.x, c.y - b.y);
+		const float  lu = std::sqrt(u.x * u.x + u.y * u.y), lv = std::sqrt(v.x * v.x + v.y * v.y);
+		if (lu < 1e-4f || lv < 1e-4f) {
+			return false;
+		}
+		return (u.x * v.x + u.y * v.y) / (lu * lv) < 0.77f;  // (turning more than 40 degrees)
+	};
+	// (a closed line that comes back to its start: the repeated end point dropped)
+	if (closed && n > 2 && std::abs(pts[0].x - pts[n - 1].x) < .01f && std::abs(pts[0].y - pts[n - 1].y) < .01f) {
+		--n;
+	}
+	std::vector<int> cuts;
+	for (int i = closed ? 0 : 1; i < (closed ? n : n - 1); ++i) {
+		if (sharp(i)) {
+			cuts.push_back(i);
+		}
+	}
+	if (cuts.empty()) {
+		SoftRun(dl, pts, n, col, a_half, closed);
+		return;
+	}
+	std::vector<ImVec2> run;
+	if (closed) {
+		for (std::size_t c = 0; c < cuts.size(); ++c) {
+			run.clear();
+			const int from = cuts[c], to = cuts[(c + 1) % cuts.size()];
+			for (int i = from;; i = (i + 1) % n) {
+				run.push_back(pts[i]);
+				if (i == to && run.size() > 1) {
+					break;
+				}
+			}
+			SoftRun(dl, run.data(), static_cast<int>(run.size()), col, a_half, false);
+		}
+	} else {
+		int from = 0;
+		for (const int c : cuts) {
+			SoftRun(dl, pts + from, c - from + 1, col, a_half, false);
+			from = c;
+		}
+		SoftRun(dl, pts + from, n - from, col, a_half, false);
+	}
+}
+
+// a feathered dot (screen): bright in the middle, falling away in the same bell to nothing at its rim
 void SoftDot(ImDrawList* dl, ImVec2 c, float r, ImU32 col)
 {
 	if (r <= 0.3f || ((col >> IM_COL32_A_SHIFT) & 0xFF) == 0) {
 		return;
 	}
-	constexpr int   N = 28, R = 4;
-	const float     rr[R] = { .22f, .45f, .72f, 1.0f };
-	const float     amt[R] = { .78f, .42f, .14f, 0.0f };
-	const ImVec2    uv = ImGui::GetFontTexUvWhitePixel();
-	dl->PrimReserve(N * 3 + N * (R - 1) * 6, 1 + N * R);
-	const auto      base = static_cast<ImDrawIdx>(dl->_VtxCurrentIdx);
-	dl->PrimWriteVtx(c, uv, col);
-	for (int k = 0; k < R; ++k) {
+	constexpr int N = 32;
+	const ImVec2  uv = ImGui::GetFontTexUvWhitePixel();
+	dl->PrimReserve(N * 3 + N * (kBell - 2) * 6, 1 + N * (kBell - 1));
+	const auto base = static_cast<ImDrawIdx>(dl->_VtxCurrentIdx);
+	dl->PrimWriteVtx(c, uv, LightCol(col, 1.0f));
+	for (int k = 1; k < kBell; ++k) {
 		for (int i = 0; i < N; ++i) {
 			const float a = i / static_cast<float>(N) * 6.2831853f;
-			dl->PrimWriteVtx(ImVec2(c.x + std::cos(a) * r * rr[k], c.y + std::sin(a) * r * rr[k]), uv, Alpha(col, amt[k]));
+			dl->PrimWriteVtx(ImVec2(c.x + std::cos(a) * r * BellX(k), c.y + std::sin(a) * r * BellX(k)), uv, LightCol(col, BellAt(k)));
 		}
 	}
+	auto at = [&](int k, int i) { return static_cast<ImDrawIdx>(base + 1 + (k - 1) * N + (i % N)); };
 	for (int i = 0; i < N; ++i) {
-		dl->PrimWriteIdx(base), dl->PrimWriteIdx(static_cast<ImDrawIdx>(base + 1 + i)), dl->PrimWriteIdx(static_cast<ImDrawIdx>(base + 1 + (i + 1) % N));
+		dl->PrimWriteIdx(base), dl->PrimWriteIdx(at(1, i)), dl->PrimWriteIdx(at(1, i + 1));
 	}
-	for (int k = 0; k + 1 < R; ++k) {
+	for (int k = 1; k + 1 < kBell; ++k) {
 		for (int i = 0; i < N; ++i) {
-			const ImDrawIdx a0 = static_cast<ImDrawIdx>(base + 1 + k * N + i), a1 = static_cast<ImDrawIdx>(base + 1 + k * N + (i + 1) % N),
-							b0 = static_cast<ImDrawIdx>(base + 1 + (k + 1) * N + i), b1 = static_cast<ImDrawIdx>(base + 1 + (k + 1) * N + (i + 1) % N);
-			dl->PrimWriteIdx(a0), dl->PrimWriteIdx(a1), dl->PrimWriteIdx(b1);
-			dl->PrimWriteIdx(a0), dl->PrimWriteIdx(b1), dl->PrimWriteIdx(b0);
+			dl->PrimWriteIdx(at(k, i)), dl->PrimWriteIdx(at(k, i + 1)), dl->PrimWriteIdx(at(k + 1, i + 1));
+			dl->PrimWriteIdx(at(k, i)), dl->PrimWriteIdx(at(k + 1, i + 1)), dl->PrimWriteIdx(at(k + 1, i));
 		}
 	}
 }
@@ -134,8 +231,8 @@ void GlowLine(ImDrawList* dl, const ImVec2* pts, int n, ImU32 col, float w, floa
 {
 	if (glow > 0) {
 		Light(dl, true);
-		SoftLine(dl, pts, n, Alpha(glowCol, .55f), S(w * .5f + glow), closed);
-		SoftLine(dl, pts, n, Alpha(glowCol, .35f), S(w * .5f + glow * .35f), closed);
+		SoftLine(dl, pts, n, Alpha(glowCol, .42f), S(w * .5f + glow * 1.15f), closed);
+		SoftLine(dl, pts, n, Alpha(glowCol, .7f), S(w * .5f + glow * .3f + 2), closed);
 		Light(dl, false);
 	}
 	dl->AddPolyline(pts, n, col, closed ? ImDrawFlags_Closed : 0, S(w));
@@ -607,7 +704,7 @@ void DrawMenu(ImDrawList* dl, float a)
 		ParaL(L, Tr("The words won't hold still. Each rune is a note of the tome's song: speak it as it reaches the ring and the melody plays on while the spell's sigil writes itself into your mind. Every rune you miss pulls at your Magicka, and if it runs dry the rite breaks."),
 			F.l19, kText);
 		L.y += 6;
-		ParaL(L, TrF("The song: {}, led by {}.", Tr(song.name), Tr(ht::LeadWords(song.inst))), F.l19, kMuted);
+		ParaL(L, TrF("The song: {}, led by {}.", Tr(song.name), Tr(hm::LeadWordsFor(g_school, song.inst))), F.l19, kMuted);
 		HeadL(L, Tr("The tome"));
 		ParaL(L, TrF("Learn {}% of the sigil to keep the spell. Reading it uses up the tome either way, so a failed rite loses it.", static_cast<int>(std::lround(D.pass * 100))), F.l19, kText);
 		L.y += 30;

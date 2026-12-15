@@ -44,7 +44,25 @@ namespace hm
 		std::vector<double> V3(const std::array<double, 3>& a) { return { a[0], a[1], a[2] }; }
 	}
 
-	const std::vector<std::string>& BandOf(int a_school)
+	namespace
+	{
+		std::atomic<int> g_lead[ht::kSchools]{};
+		// the picked leads: their instrument and words
+		constexpr const char* kLeadInst[kLeads] = { nullptr, FD, GT, EH, FL, HP, CE, HN };
+		constexpr const char* kLeadName[kLeads] = { "The school's own", "Fiddle", "Lute", "English horn", "Flute", "Harp", "Cello", "Horn" };
+		constexpr const char* kLeadKey[kLeads] = { "Default", "Fiddle", "Lute", "EnglishHorn", "Flute", "Harp", "Cello", "Horn" };
+		constexpr const char* kLeadWords[kLeads] = { nullptr, "a fiddle", "a lute", "an English horn", "a flute", "a harp", "a cello", "a horn" };
+	}
+	const char* LeadName(int a_l) { return kLeadName[std::clamp(a_l, 0, kLeads - 1)]; }
+	const char* LeadKey(int a_l) { return kLeadKey[std::clamp(a_l, 0, kLeads - 1)]; }
+	const char* LeadWordsFor(int a_school, const char* a_songInst)
+	{
+		const int l = g_lead[std::clamp(a_school, 0, ht::kSchools - 1)].load();
+		return l > 0 ? kLeadWords[l] : ht::LeadWords(a_songInst);
+	}
+	void Band::SetLead(int a_school, int a_lead) { g_lead[std::clamp(a_school, 0, ht::kSchools - 1)] = std::clamp(a_lead, 0, kLeads - 1); }
+
+	std::vector<std::string> BandOf(int a_school)
 	{
 		static const std::vector<std::string> k[ht::kSchools] = {
 			{ FD, SE, CE, CB, HN, CH, TK, TP },
@@ -53,7 +71,12 @@ namespace hm
 			{ FL, HP, SE, CH, BL, TK, CB },
 			{ HP, CH, VO, SE, CB, BL, TK }
 		};
-		return k[std::clamp(a_school, 0, ht::kSchools - 1)];
+		const int                s = std::clamp(a_school, 0, ht::kSchools - 1);
+		std::vector<std::string> v = k[s];
+		if (const int l = g_lead[s].load(); l > 0 && std::find(v.begin(), v.end(), kLeadInst[l]) == v.end()) {
+			v.emplace_back(kLeadInst[l]);
+		}
+		return v;
 	}
 
 	namespace
@@ -228,6 +251,35 @@ namespace hm
 	{
 		if (a_second) {
 			*a_second = 0;
+		}
+		if (const int l = g_lead[m_school].load(); l > 0) {
+			// a lead the player picked: played as the school that owns it plays it, moved by octaves into its range
+			int lo = 0, hi = 127;
+			if (m_mix.Range(kLeadInst[l], lo, hi)) {
+				double m = 69 + 12 * std::log2(f / 440);
+				while (m < lo - 2) {
+					f *= 2, m += 12;
+				}
+				while (m > hi + 2) {
+					f /= 2, m -= 12;
+				}
+			}
+			switch (l) {
+			case 1: return m_mix.Play(FD, f, t, d, v * 3, O(.03, .14, .12, .32, 0, true));
+			case 2:
+			case 5:
+				{
+					const Handle a = l == 2 ? m_mix.Play(GT, f, t, std::max(d, 2.2), v * 2.8, O(.002, .35, -.15, .32)) : m_mix.Play(HP, f, t, 2.6, v * 3.7, O(.002, .4, -.1, .38));
+					if (h && a_second) {
+						*a_second = m_mix.Play(SE, f, t, d, v * (l == 2 ? .35 : .3), O(.2, .3, 0, .6, 0, true));
+					}
+					return a;
+				}
+			case 3: return m_mix.Play(EH, f, t, d, v * 3, O(.04, .2, .1, .35, 0, true));
+			case 4: return m_mix.Play(FL, f, t, d, v * 2.8, O(.04, .2, .15, .38, 0, true));
+			case 6: return m_mix.Play(CE, f, t, d, v * 3, O(.05, .2, .1, .35, 0, true));
+			default: return m_mix.Play(HN, f, t, d, v * 2.6, O(.06, .25, .1, .4, 0, true));
+			}
 		}
 		switch (m_school) {
 		case 0: return m_mix.Play(FD, f, t, d, v * 3, O(.03, .14, .12, .32, 0, true));

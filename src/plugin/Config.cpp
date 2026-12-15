@@ -2,6 +2,7 @@
 // Copyright (C) 2026 evodube. GPL-3.0 (LICENSE.txt).
 #include "Config.h"
 #include "Ini.h"
+#include "../music/Band.h"
 
 namespace Config
 {
@@ -45,6 +46,7 @@ namespace Config
 			return s == "1" || _stricmp(s.c_str(), "true") == 0 || _stricmp(s.c_str(), "on") == 0;
 		}
 		constexpr const char* kDiffs[4] = { "Easy", "Medium", "Hard", "Expert" };
+		constexpr const char* kSchoolKey[5] = { "Destruction", "Alteration", "Conjuration", "Illusion", "Restoration" };
 	}
 
 	const Values& Get() { return g_values; }
@@ -63,6 +65,9 @@ namespace Config
 		put("Sound", "Song", fmt::format("{:.0f}", v.songVolume));
 		put("Sound", "Notes", fmt::format("{:.0f}", v.notesVolume));
 		put("Sound", "Choir", fmt::format("{:.0f}", v.choirVolume));
+		for (int k = 0; k < 5; ++k) {
+			put("Instruments", kSchoolKey[k], hm::LeadKey(v.lead[k]));
+		}
 		put("Rewards", "Experience", f(v.xp));
 		put("Play", "MouseSpeed", f(v.mouseSpeed));
 		put("Play", "UiScale", f(v.uiScale));
@@ -101,6 +106,14 @@ namespace Config
 		v.songVolume = std::clamp(Float("Sound", "Song", v.songVolume), 0.0f, 100.0f);
 		v.notesVolume = std::clamp(Float("Sound", "Notes", v.notesVolume), 0.0f, 100.0f);
 		v.choirVolume = std::clamp(Float("Sound", "Choir", v.choirVolume), 0.0f, 100.0f);
+		for (int k = 0; k < 5; ++k) {
+			const auto w = Str("Instruments", kSchoolKey[k], "Default");
+			for (int l = 0; l < hm::kLeads; ++l) {
+				if (_stricmp(w.c_str(), hm::LeadKey(l)) == 0) {
+					v.lead[k] = l;
+				}
+			}
+		}
 		v.xp = std::clamp(Float("Rewards", "Experience", v.xp), 0.0f, 5.0f);
 		v.mouseSpeed = std::clamp(Float("Play", "MouseSpeed", v.mouseSpeed), 0.1f, 5.0f);
 		v.uiScale = std::clamp(Float("Play", "UiScale", v.uiScale), 0.5f, 2.0f);

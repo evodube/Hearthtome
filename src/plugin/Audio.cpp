@@ -248,5 +248,8 @@ namespace Audio
 		g_mix->SetVolume(hm::Chan::Song, Config::Get().songVolume / 100.0);
 		g_mix->SetVolume(hm::Chan::Notes, Config::Get().notesVolume / 100.0);
 		hm::Band::SetChoir(Config::Get().choirVolume / 100.0);
+		for (int k = 0; k < 5; ++k) {
+			hm::Band::SetLead(k, Config::Get().lead[k]);
+		}
 	}
 }

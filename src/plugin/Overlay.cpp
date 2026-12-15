@@ -548,9 +548,11 @@ namespace Overlay
 				D3D11_BLEND_DESC d{};
 				auto&            rt = d.RenderTarget[0];
 				rt.BlendEnable = TRUE;
-				rt.SrcBlend = D3D11_BLEND_SRC_ALPHA;
+				// "lighten": the brighter of the glow (its colour premultiplied) and what's under it, so glows that cross
+				// don't pile up into hard bright seams
+				rt.SrcBlend = D3D11_BLEND_ONE;
 				rt.DestBlend = D3D11_BLEND_ONE;
-				rt.BlendOp = D3D11_BLEND_OP_ADD;
+				rt.BlendOp = D3D11_BLEND_OP_MAX;
 				rt.SrcBlendAlpha = D3D11_BLEND_ZERO;
 				rt.DestBlendAlpha = D3D11_BLEND_ONE;
 				rt.BlendOpAlpha = D3D11_BLEND_OP_ADD;

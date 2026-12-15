@@ -22,7 +22,8 @@ namespace Overlay
 	void SetOpen(bool a_open);  // the lab opened or closed
 	bool IsOpen();
 	void SetPadLanes(bool a_on);
-	// what's drawn next on this list adds light (additive blending: the rite's glows), until ResetBlend
+	// what's drawn next on this list is light: the brighter of it and what's under it (the rite's glows; colours
+	// premultiplied), until ResetBlend
 	void AddLight(ImDrawList* a_dl);
 	void ResetBlend(ImDrawList* a_dl);  // the rite running: the controller's D-pad and face buttons are the lanes
 

@@ -46,7 +46,8 @@ namespace hm
 		// ---- instruments: decoded recordings, one per note (mono 16-bit at their own rate)
 		void AddSample(const std::string& a_inst, int a_midi, std::vector<std::int16_t>&& a_pcm, double a_rate);
 		bool Has(const std::string& a_inst) const;
-		void Drop(const std::string& a_inst);  // (its sounds stopped first: none may be playing it)
+		void Drop(const std::string& a_inst);
+		bool Range(const std::string& a_inst, int& a_lo, int& a_hi) const;  // the notes it was recorded at (MIDI)  // (its sounds stopped first: none may be playing it)
 
 		// ---- sounds (from any thread)
 		double Now() const { return m_now.load(); }  // the clock: seconds rendered
