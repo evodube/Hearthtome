@@ -188,6 +188,9 @@ namespace Rite
 			g_paused = false;
 			Overlay::SetPadLanes(false);
 			Scene::Close();
+			if (g_used) {
+				Tome::RefreshMenus();  // (the inventory under it shown again without the tome)
+			}
 		}
 
 		// ---------------------------------------------------------------- the rite (the preview's begin, schedule, update, finish)

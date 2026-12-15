@@ -116,13 +116,33 @@ namespace Tome
 		};
 		if (auto c = a_r.container.get(); c && take(c.get())) {
 			spdlog::info("The tome in the container is used up");
+			RefreshMenus();
 			return;
 		}
 		if (take(RE::PlayerCharacter::GetSingleton())) {
 			spdlog::info("The tome in the pack is used up");
+			RefreshMenus();
 			return;
 		}
 		spdlog::warn("The tome {} wasn't found to use up (it was moved)", a_r.book->GetName());
+	}
+
+	void RefreshMenus()
+	{
+		SKSE::GetTaskInterface()->AddUITask([] {
+			auto* ui = RE::UI::GetSingleton();
+			if (!ui) {
+				return;
+			}
+			if (const auto inv = ui->GetMenu<RE::InventoryMenu>()) {
+				inv->RefreshItemList();
+			}
+			if (const auto con = ui->GetMenu<RE::ContainerMenu>()) {
+				if (auto* list = con->GetRuntimeData().itemList) {
+					list->Update();
+				}
+			}
+		});
 	}
 
 	void TeachAsGame(const Read& a_r)

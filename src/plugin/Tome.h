@@ -21,6 +21,8 @@ namespace Tome
 
 	// the tome used up by the rite (whether it's passed or not): one taken from where it was read
 	void UseUp(const Read& a_read);
+	// the inventory's (or a chest's) list redrawn, so a tome used up is gone from it at once
+	void RefreshMenus();
 	// the game's own teaching, as if Hearthtome weren't here (turned off in the settings)
 	void TeachAsGame(const Read& a_read);
 }
