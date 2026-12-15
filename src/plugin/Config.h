@@ -1,0 +1,42 @@
+// Hearthtome - learn spell tomes by a rite.
+// Copyright (C) 2026 evodube. GPL-3.0 (LICENSE.txt).
+#pragma once
+
+#include <string>
+
+// Data\SKSE\Plugins\Hearthtome.ini (and the settings page in SKSE Menu Framework)
+namespace Config
+{
+	struct Values
+	{
+		bool enabled = true;  // off: spell tomes teach as the game's own do
+		int  difficulty = 1;  // the rite's difficulty the tome's menu starts on: 0 Easy, 1 Medium, 2 Hard, 3 Expert
+		float offsetMs = 0.0f;  // the timing calibration: + if your presses count as late (the menu's Calibrate sets it)
+
+		// sound (the settings' Sound section): the song behind the rite, the notes you play; 0..100
+		float songVolume = 100.0f;
+		float notesVolume = 100.0f;
+
+		// what it earns
+		float xp = 1.0f;  // the school's skill experience for learning a tome by the rite, times this (0 none)
+
+		// play
+		float mouseSpeed = 1.0f;
+		float uiScale = 0.8f;
+		int   padStyle = 0;  // the controller's button names: 0 Xbox, 1 PlayStation
+		bool  rumble = true;
+		int   light = 0;     // the hall lit by the game's hour (0), always day (1), always night (2)
+
+		// the look
+		float glow = 1.0f;  // bloom
+
+		bool logInput = false;
+		float tiltDeg = 40.0f;  // (the shared scene's; the rite sets its own camera)
+		float stickSpeed = 1.0f;
+	};
+
+	const Values& Get();
+	Values&       Edit();
+	void          Load();
+	void          Save();
+}
