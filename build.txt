@@ -1,0 +1,25 @@
+
+  CommonLibSSE.vcxproj -> D:\a\Hearthtome\Hearthtome\build\extern\CommonLibSSE-NG\Release\CommonLibSSE.lib
+  cmake_pch.cxx
+  __HearthtomePlugin.cpp
+  Audio.cpp
+  Config.cpp
+  Inspire.cpp
+  Lang.cpp
+  Menu.cpp
+  Overlay.cpp
+  Render3D.cpp
+  Scene.cpp
+  Scorch.cpp
+  SteamOverlay.cpp
+  Tome.cpp
+  Ui.cpp
+  main.cpp
+  Generating Code...
+  Rite.cpp
+  Rite.cpp
+  Band.cpp
+  Mixer.cpp
+  Generating Code...
+     Creating library D:/a/Hearthtome/Hearthtome/build/Release/Hearthtome.lib and object D:/a/Hearthtome/Hearthtome/build/Release/Hearthtome.exp
+  Hearthtome.vcxproj -> D:\a\Hearthtome\Hearthtome\build\Release\Hearthtome.dll
