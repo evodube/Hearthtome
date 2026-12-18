@@ -20,12 +20,17 @@ namespace Ui
 	};
 	extern Fonts F;
 
-	// the Dear Diary colours
-	inline constexpr ImU32 kText = IM_COL32(0xe7, 0xc8, 0xa6, 255), kTextHi = IM_COL32(0xfb, 0xe3, 0xc6, 255), kBright = IM_COL32(0xff, 0xf0, 0xdc, 255),
+	// the interface's colours: the Dear Diary look's, or (SetLook) another style's in their places
+	inline ImU32 kText = IM_COL32(0xe7, 0xc8, 0xa6, 255), kTextHi = IM_COL32(0xfb, 0xe3, 0xc6, 255), kBright = IM_COL32(0xff, 0xf0, 0xdc, 255),
 						   kMuted = IM_COL32(0xb8, 0x98, 0x7a, 255), kFaint = IM_COL32(0x7d, 0x67, 0x56, 255), kBronze = IM_COL32(0x8a, 0x64, 0x46, 255),
 						   kBronzeHi = IM_COL32(0xc4, 0x94, 0x6a, 255), kBronzeLo = IM_COL32(0x6e, 0x50, 0x38, 255), kFrame = IM_COL32(0x3b, 0x2b, 0x1f, 255),
 						   kWell = IM_COL32(0x4a, 0x36, 0x26, 255), kRed = IM_COL32(0x8c, 0x1a, 0x12, 255), kRedHi = IM_COL32(0xb8, 0x28, 0x1c, 255),
 						   kRedEdge = IM_COL32(0xa0, 0x40, 0x2c, 255), kGood = IM_COL32(0x4c, 0xbb, 0x4c, 255), kHot = IM_COL32(0xe8, 0x90, 0x7c, 255);
+
+	// the interface style: 0 Forged (the Hearth mods' own bands and bone text), 1 Dear Diary (this mod's own), 2 Skyrim
+	// (the game's own bands and white type), 3 SkyUI (flat black panels in thin grey lines); its colours into the k* above
+	void SetLook(int a_style);
+	int  Look();
 
 	// the stage: 1920 x 1080 fitted to the screen
 	void   SetStage(float a_w, float a_h);

@@ -1,6 +1,7 @@
 // Hearthtome - learn spell tomes by a rite.
 // Copyright (C) 2026 evodube. GPL-3.0 (LICENSE.txt).
 #include "Config.h"
+#include "UiLook.h"
 #include "Ini.h"
 #include "../music/Band.h"
 
@@ -78,6 +79,7 @@ namespace Config
 		put("Play", "UiScale", f(v.uiScale));
 		put("Play", "Rumble", b(v.rumble));
 		put("Play", "ControllerButtons", v.padStyle == 1 ? "PlayStation" : "Xbox");
+		put("Look", "Interface", UiLook::kIni[std::clamp(v.uiStyle, 0, 3)]);
 		put("Look", "Light", v.light == 1 ? "Day" : v.light == 2 ? "Night" : "Game");
 		put("Look", "Glow", f(v.glow));
 		put("Look", "Intro", b(v.intro));
@@ -134,6 +136,10 @@ namespace Config
 		{
 			const auto pad = Str("Play", "ControllerButtons", "Xbox");
 			v.padStyle = _stricmp(pad.c_str(), "PlayStation") == 0 || _stricmp(pad.c_str(), "PS") == 0 ? 1 : 0;
+		}
+		{
+			const int s = UiLook::FromIni(Str("Look", "Interface", "DearDiary"));
+			v.uiStyle = s < 0 ? 1 : s;
 		}
 		{
 			const auto l = Str("Look", "Light", "Game");

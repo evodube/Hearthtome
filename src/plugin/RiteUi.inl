@@ -987,6 +987,7 @@ void DrawResult(ImDrawList* dl, float a)
 
 void DrawAll()
 {
+	Ui::SetLook(Config::Get().uiStyle);  // (the interface style: its colours, pages, keys and buttons)
 	if (!BeginArea("##hearthtome")) {
 		EndArea();
 		return;

@@ -33,6 +33,7 @@ namespace Config
 		float mouseSpeed = 1.0f;
 		float uiScale = 0.8f;
 		int   padStyle = 0;  // the controller's button names: 0 Xbox, 1 PlayStation
+		int   uiStyle = 1;   // the interface's look: 0 Forged, 1 Dear Diary (its own), 2 Skyrim (the game's own), 3 SkyUI
 		bool  rumble = true;
 		int   light = 0;     // the hall lit by the game's hour (0), always day (1), always night (2)
 

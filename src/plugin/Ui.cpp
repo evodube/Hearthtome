@@ -302,9 +302,78 @@ namespace Ui
 		return lh * static_cast<float>(lines.size());
 	}
 
-	// ---------------------------------------------------------------- the Dear Diary pieces
+	// ---------------------------------------------------------------- the interface styles
+	namespace
+	{
+		int g_look = 1;
+		struct Tones
+		{
+			ImU32 text, textHi, bright, muted, faint, bronze, bronzeHi, bronzeLo, frame, well, red, redHi, redEdge, good, hot;
+		};
+		const Tones kTones[4] = {
+			// Forged: bone text, the bronze of the Hearth mods' plates, ember for what's chosen
+			{ IM_COL32(235, 229, 214, 255), IM_COL32(245, 240, 228, 255), IM_COL32(255, 255, 255, 255), IM_COL32(166, 159, 143, 255), IM_COL32(110, 105, 95, 255),
+				IM_COL32(201, 164, 107, 255), IM_COL32(220, 160, 100, 255), IM_COL32(168, 112, 60, 255), IM_COL32(120, 98, 64, 255), IM_COL32(60, 56, 50, 255),
+				IM_COL32(90, 56, 30, 255), IM_COL32(255, 179, 90, 255), IM_COL32(220, 160, 100, 255), IM_COL32(159, 211, 138, 255), IM_COL32(255, 122, 92, 255) },
+			// Dear Diary
+			{ IM_COL32(0xe7, 0xc8, 0xa6, 255), IM_COL32(0xfb, 0xe3, 0xc6, 255), IM_COL32(0xff, 0xf0, 0xdc, 255), IM_COL32(0xb8, 0x98, 0x7a, 255), IM_COL32(0x7d, 0x67, 0x56, 255),
+				IM_COL32(0x8a, 0x64, 0x46, 255), IM_COL32(0xc4, 0x94, 0x6a, 255), IM_COL32(0x6e, 0x50, 0x38, 255), IM_COL32(0x3b, 0x2b, 0x1f, 255), IM_COL32(0x4a, 0x36, 0x26, 255),
+				IM_COL32(0x8c, 0x1a, 0x12, 255), IM_COL32(0xb8, 0x28, 0x1c, 255), IM_COL32(0xa0, 0x40, 0x2c, 255), IM_COL32(0x4c, 0xbb, 0x4c, 255), IM_COL32(0xe8, 0x90, 0x7c, 255) },
+			// Skyrim: off-white type, grey, white for what's chosen
+			{ IM_COL32(241, 238, 232, 255), IM_COL32(250, 248, 244, 255), IM_COL32(255, 255, 255, 255), IM_COL32(158, 155, 150, 255), IM_COL32(105, 103, 99, 255),
+				IM_COL32(200, 197, 190, 255), IM_COL32(255, 255, 255, 255), IM_COL32(120, 118, 114, 255), IM_COL32(90, 88, 84, 255), IM_COL32(60, 60, 58, 255),
+				IM_COL32(70, 70, 68, 255), IM_COL32(236, 233, 226, 255), IM_COL32(200, 200, 196, 255), IM_COL32(140, 196, 128, 255), IM_COL32(214, 96, 80, 255) },
+			// SkyUI: white type, grey labels, a light grey bar for what's chosen
+			{ IM_COL32(236, 236, 236, 255), IM_COL32(255, 255, 255, 255), IM_COL32(255, 255, 255, 255), IM_COL32(150, 150, 150, 255), IM_COL32(100, 100, 100, 255),
+				IM_COL32(130, 130, 130, 255), IM_COL32(210, 210, 210, 255), IM_COL32(90, 90, 90, 255), IM_COL32(80, 80, 80, 255), IM_COL32(56, 56, 56, 255),
+				IM_COL32(78, 78, 78, 255), IM_COL32(230, 230, 230, 255), IM_COL32(170, 170, 170, 255), IM_COL32(118, 196, 96, 255), IM_COL32(214, 82, 72, 255) },
+		};
+		// a band that fades at its ends, hairlines over and under it that fade too (the game's menus; the Forged look)
+		void BandP(ImDrawList* dl, float x, float y, float w, float h, float a, float a_dark = 0.8f)
+		{
+			const float e = w * 0.16f;
+			const ImU32 c0 = IM_COL32(0, 0, 0, 0), c1 = Alpha(IM_COL32(0, 0, 0, 255), a_dark * a);
+			dl->AddRectFilledMultiColor(P(x - e, y), P(x, y + h), c0, c1, c1, c0);
+			dl->AddRectFilled(P(x, y), P(x + w, y + h), c1);
+			dl->AddRectFilledMultiColor(P(x + w, y), P(x + w + e, y + h), c1, c0, c0, c1);
+			const ImU32 l0 = Alpha(IM_COL32(235, 229, 214, 0), a), l1 = Alpha(IM_COL32(235, 229, 214, 255), 0.6f * a);
+			for (const float yy : { y, y + h - 1 }) {
+				dl->AddRectFilledMultiColor(P(x - e * 0.4f, yy), P(x + w * 0.5f, yy + 1), l0, l1, l1, l0);
+				dl->AddRectFilledMultiColor(P(x + w * 0.5f, yy), P(x + w + e * 0.4f, yy + 1), l1, l0, l0, l1);
+			}
+		}
+	}
+	void SetLook(int a_style)
+	{
+		g_look = std::clamp(a_style, 0, 3);
+		const auto& t = kTones[g_look];
+		kText = t.text, kTextHi = t.textHi, kBright = t.bright, kMuted = t.muted, kFaint = t.faint, kBronze = t.bronze, kBronzeHi = t.bronzeHi, kBronzeLo = t.bronzeLo;
+		kFrame = t.frame, kWell = t.well, kRed = t.red, kRedHi = t.redHi, kRedEdge = t.redEdge, kGood = t.good, kHot = t.hot;
+	}
+	int Look() { return g_look; }
+
+	// ---------------------------------------------------------------- the pieces, by the style (Dear Diary's the mod's own)
 	void Page(ImDrawList* dl, float x, float y, float w, float h, float a)
 	{
+		if (g_look == 0) {  // Forged: a soft shadow, dark iron, a bronze edge and a fainter line inside it
+			for (int k = 3; k >= 1; --k) {
+				dl->AddRectFilled(P(x - 2.0f * k, y + 2.0f * k), P(x + w + 2.0f * k, y + h + 4.0f * k), Alpha(IM_COL32(0, 0, 0, 255), 0.13f * a));
+			}
+			dl->AddRectFilled(P(x, y), P(x + w, y + h), Alpha(IM_COL32(12, 10, 8, 255), 0.88f * a));
+			dl->AddRect(P(x, y), P(x + w, y + h), Alpha(IM_COL32(201, 164, 107, 255), 0.55f * a), 0, 0, S(1));
+			dl->AddRect(P(x + 4, y + 4), P(x + w - 4, y + h - 4), Alpha(IM_COL32(201, 164, 107, 255), 0.2f * a), 0, 0, S(1));
+			return;
+		}
+		if (g_look == 2) {  // Skyrim: the game's band
+			BandP(dl, x, y, w, h, a);
+			return;
+		}
+		if (g_look == 3) {  // SkyUI: flat near-black, a thin grey line, square corners
+			dl->AddRectFilled(P(x, y), P(x + w, y + h), Alpha(IM_COL32(0, 0, 0, 255), 0.82f * a));
+			dl->AddRect(P(x, y), P(x + w, y + h), Alpha(IM_COL32(255, 255, 255, 255), 0.25f * a), 0, 0, S(1));
+			dl->AddRectFilled(P(x + 1, y + 1), P(x + w - 1, y + 3), Alpha(IM_COL32(255, 255, 255, 255), 0.05f * a));
+			return;
+		}
 		// its shadow (0 30px 80px rgba(0,0,0,.85))
 		for (int k = 8; k >= 1; --k) {
 			const float g = 80.0f * k / 8.0f;
@@ -343,6 +412,18 @@ namespace Ui
 
 	void Knot(ImDrawList* dl, float x, float y, float w, float a)
 	{
+		if (g_look != 1) {  // the others: a hairline (Forged's fades out, with a small diamond at its start; SkyUI's plain)
+			if (w <= 0) {
+				return;
+			}
+			const ImU32 c1 = g_look == 3 ? Alpha(IM_COL32(255, 255, 255, 255), 0.18f * a) : Alpha(kText, 0.6f * a), c0 = g_look == 3 ? c1 : Alpha(kText, 0.0f);
+			dl->AddRectFilledMultiColor(P(x, y + 6), P(x + w, y + 7), c1, c0, c0, c1);
+			if (g_look == 0) {
+				const float r = 4;
+				dl->AddQuad(P(x + r, y + 6.5f - r), P(x + 2 * r, y + 6.5f), P(x + r, y + 6.5f + r), P(x, y + 6.5f), Alpha(kText, 0.8f * a), S(1));
+			}
+			return;
+		}
 		// (the knot is 26 x 14, its rule two lines at 5 and 8 from x + 24)
 		const ImU32  c = Alpha(kBronze, a);
 		auto         q = [&](float px, float py) { return P(x + px, y + py); };
@@ -368,8 +449,16 @@ namespace Ui
 	{
 		const auto  t = Upper(k);
 		const float w = std::max(24.0f, Measure(F.r15, t, 0.04f) + 14);
-		dl->AddRect(P(x, y), P(x + w, y + 24), Alpha(kBronze, a), S(5), 0, S(1));
-		TextC(dl, F.r15, x + w * 0.5f, y + 3, Alpha(kText, a), t, 0.04f);
+		if (g_look == 1) {
+			dl->AddRect(P(x, y), P(x + w, y + 24), Alpha(kBronze, a), S(5), 0, S(1));
+		} else if (g_look == 3) {  // SkyUI's: a filled dark grey cap
+			dl->AddRectFilled(P(x, y), P(x + w, y + 24), Alpha(IM_COL32(52, 52, 52, 255), 0.92f * a), S(3));
+			dl->AddRect(P(x, y), P(x + w, y + 24), Alpha(IM_COL32(255, 255, 255, 255), 0.16f * a), S(3), 0, S(1));
+		} else {  // the game's: a light outline on a dark cap
+			dl->AddRectFilled(P(x, y), P(x + w, y + 24), Alpha(IM_COL32(0, 0, 0, 255), 0.45f * a), S(3));
+			dl->AddRect(P(x, y), P(x + w, y + 24), Alpha(IM_COL32(235, 229, 214, 255), 0.55f * a), S(3), 0, S(1));
+		}
+		TextC(dl, F.r15, x + w * 0.5f, y + 3, Alpha(g_look == 1 ? kText : IM_COL32(255, 255, 255, 255), a), t, 0.04f);
 		if (a_w) {
 			*a_w = w;
 		}
@@ -424,6 +513,35 @@ namespace Ui
 		bool       hov = false;
 		const bool r = Clicked(a_id, x, y, w, h, &hov, a_enabled);
 		const float a = a_enabled ? 1.0f : 0.55f;
+		if (g_look != 1) {  // the other styles' buttons
+			ImFont*     f = a_f ? a_f : F.r17;
+			const float fs = f->FontSize / K();
+			ImU32       tc = kText;
+			if (g_look == 0) {  // Forged: dark with a hairline; the main one ember-brown
+				if (a_main) {
+					dl->AddRectFilledMultiColor(P(x, y), P(x + w, y + h), Alpha(IM_COL32(58, 36, 20, 255), a), Alpha(IM_COL32(58, 36, 20, 255), a), Alpha(IM_COL32(34, 21, 12, 255), a),
+						Alpha(IM_COL32(34, 21, 12, 255), a));
+					dl->AddRect(P(x, y), P(x + w, y + h), Alpha(hov ? IM_COL32(220, 160, 100, 255) : IM_COL32(168, 112, 60, 255), a), S(2), 0, S(1));
+				} else {
+					dl->AddRectFilled(P(x, y), P(x + w, y + h), Alpha(IM_COL32(10, 9, 8, 255), 0.66f * a), S(2));
+					dl->AddRect(P(x, y), P(x + w, y + h), Alpha(IM_COL32(235, 229, 214, 255), (hov ? 0.6f : 0.28f) * a), S(2), 0, S(1));
+				}
+			} else if (g_look == 2) {  // Skyrim: the word on the band, lit under the pointer with a faint band and a hairline
+				if (hov) {
+					const ImU32 c0 = IM_COL32(255, 255, 255, 0), c1 = Alpha(IM_COL32(255, 255, 255, 255), 0.1f * a);
+					dl->AddRectFilledMultiColor(P(x, y), P(x + w * 0.5f, y + h), c0, c1, c1, c0);
+					dl->AddRectFilledMultiColor(P(x + w * 0.5f, y), P(x + w, y + h), c1, c0, c0, c1);
+					dl->AddRectFilled(P(x, y + h - 1), P(x + w, y + h), Alpha(IM_COL32(235, 229, 214, 255), 0.5f * a));
+				}
+				tc = hov ? kBright : a_main ? kText : kMuted;
+			} else {  // SkyUI: flat, a thin grey line, lit under the pointer
+				dl->AddRectFilled(P(x, y), P(x + w, y + h), hov ? Alpha(IM_COL32(255, 255, 255, 255), 0.16f * a) : a_main ? Alpha(IM_COL32(255, 255, 255, 255), 0.06f * a) : Alpha(IM_COL32(0, 0, 0, 255), 0.6f * a));
+				dl->AddRect(P(x, y), P(x + w, y + h), Alpha(IM_COL32(255, 255, 255, 255), (hov ? 0.55f : 0.25f) * a), 0, 0, S(1));
+				tc = hov || a_main ? kBright : kText;
+			}
+			TextC(dl, f, x + w * 0.5f + 0.05f * fs, y + (h - fs) * 0.5f - 1, Alpha(tc, a), Upper(a_label), 0.1f);
+			return r;
+		}
 		if (hov) {
 			for (int k = 3; k >= 1; --k) {
 				dl->AddRect(P(x - k * 2.5f, y - k * 2.5f), P(x + w + k * 2.5f, y + h + k * 2.5f),
@@ -469,10 +587,15 @@ namespace Ui
 			}
 			ImGui::PopID();
 			const bool on = static_cast<int>(i) == a_on;
-			if (on) {
+			if (on && g_look == 1) {
 				dl->AddRectFilledMultiColor(P(bx, y + 2), P(bx + ws[i], y + h - 2), IM_COL32(0x7a, 0x18, 0x10, 255), IM_COL32(0x7a, 0x18, 0x10, 255),
 					IM_COL32(0x4e, 0x0e, 0x09, 255), IM_COL32(0x4e, 0x0e, 0x09, 255));
 				dl->AddRect(P(bx, y + 2), P(bx + ws[i], y + h - 2), kRedEdge, 0, 0, S(1));
+			} else if (on) {  // (the others: ember-brown, the game's white outline, SkyUI's light bar)
+				dl->AddRectFilled(P(bx, y + 2), P(bx + ws[i], y + h - 2), g_look == 0 ? IM_COL32(90, 56, 30, 255) : g_look == 2 ? IM_COL32(255, 255, 255, 30) : IM_COL32(255, 255, 255, 46));
+				if (g_look != 3) {
+					dl->AddRect(P(bx, y + 2), P(bx + ws[i], y + h - 2), g_look == 0 ? IM_COL32(220, 160, 100, 255) : IM_COL32(255, 255, 255, 200), 0, 0, S(1));
+				}
 			}
 			TextC(dl, F.r15, bx + ws[i] * 0.5f + 0.5f, y + 2 + 7, on || hov ? kTextHi : kMuted, Upper(a_items[i]), 0.06f);
 			bx += ws[i];
