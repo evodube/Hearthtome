@@ -1,6 +1,8 @@
 // Hearthtome - learn spell tomes by a rite.
 // Copyright (C) 2026 evodube. GPL-3.0 (LICENSE.txt).
 #include "Ui.h"
+
+#include <fstream>
 #include "Lang.h"
 
 #include "Config.h"
@@ -59,10 +61,75 @@ namespace Ui
 		return a_s;
 	}
 
+	// Letters beyond Latin-1 (a Japanese or Chinese game's names, say) come from a Windows font merged into ours. Each
+	// such font file is read once and shared by every size (ImGui would otherwise keep a copy of a 20 MB font per
+	// size), and the letters are only merged into sizes while the font atlas stays within the graphics card's limit:
+	// a few thousand Japanese letters at every size made an atlas tens of thousands of pixels tall, and the game hung
+	// building it the first time the interface opened.
+	namespace FontMerge
+	{
+		inline std::vector<std::unique_ptr<std::pair<std::string, std::vector<char>>>> g_files;
+		inline double                                                              g_area = 0.0;
+		inline int                                                                 g_skipped = 0;
+		inline constexpr double                                                    kBudget = 4096.0 * 6144.0;
+
+		inline int Glyphs(const ImWchar* a_r)
+		{
+			int n = 0;
+			for (; a_r && a_r[0]; a_r += 2) {
+				n += static_cast<int>(a_r[1]) - static_cast<int>(a_r[0]) + 1;
+			}
+			return n;
+		}
+
+		inline const std::vector<char>* Bytes(const std::string& a_path)
+		{
+			for (auto& f : g_files) {
+				if (f->first == a_path) {
+					return f->second.empty() ? nullptr : &f->second;
+				}
+			}
+			auto          f = std::make_unique<std::pair<std::string, std::vector<char>>>(a_path, std::vector<char>{});
+			std::ifstream in(a_path, std::ios::binary | std::ios::ate);
+			if (in) {
+				const auto n = static_cast<std::size_t>(in.tellg());
+				f->second.resize(n);
+				in.seekg(0);
+				if (!in.read(f->second.data(), static_cast<std::streamsize>(n))) {
+					f->second.clear();
+				}
+			}
+			g_files.push_back(std::move(f));
+			return g_files.back()->second.empty() ? nullptr : &g_files.back()->second;
+		}
+
+		inline bool Merge(ImGuiIO& a_io, const std::string& a_path, float a_px, ImFontConfig* a_cfg, const ImWchar* a_ranges)
+		{
+			const double over = static_cast<double>(a_cfg->OversampleH > 0 ? a_cfg->OversampleH : 1) * (a_cfg->OversampleV > 0 ? a_cfg->OversampleV : 1);
+			const double area = Glyphs(a_ranges) * (a_px + 2.0) * (a_px + 2.0) * over;
+			if (area > kBudget / 8.0 || g_area + area > kBudget) {
+				++g_skipped;
+				return false;
+			}
+			const auto* b = Bytes(a_path);
+			if (!b) {
+				return false;
+			}
+			a_cfg->FontDataOwnedByAtlas = false;  // (ours, kept for the atlas's life)
+			if (!a_io.Fonts->AddFontFromMemoryTTF(const_cast<char*>(b->data()), static_cast<int>(b->size()), a_px, a_cfg, a_ranges)) {
+				return false;
+			}
+			g_area += area;
+			return true;
+		}
+	}
+
 	void Setup(float a_screenH)
 	{
 		(void)a_screenH;
 		auto& io = ImGui::GetIO();
+		FontMerge::g_area = 0.0;
+		FontMerge::g_skipped = 0;
 		io.Fonts->Clear();
 		char windir[MAX_PATH]{};
 		::GetWindowsDirectoryA(windir, MAX_PATH);
@@ -101,6 +168,7 @@ namespace Ui
 			}
 			extra.assign(cps.begin(), cps.end());
 		}
+		spdlog::info("Building the interface's fonts: {} letters beyond Latin-1", extra.size());
 		struct Fallback
 		{
 			std::vector<const char*> files;
@@ -168,7 +236,7 @@ namespace Ui
 						ImFontConfig mc;
 						mc.MergeMode = true;
 						mc.PixelSnapH = true;
-						io.Fonts->AddFontFromFileTTF(fp.c_str(), std::max(6.0f, a_size * g_k), &mc, s_ranges[i].Data);
+						FontMerge::Merge(io, fp, std::max(6.0f, a_size * g_k), &mc, s_ranges[i].Data);
 						break;
 					}
 				}
@@ -202,6 +270,9 @@ namespace Ui
 		st.WindowBorderSize = 0.0f;
 		st.WindowPadding = ImVec2(0, 0);
 		st.Colors[ImGuiCol_WindowBg] = ImVec4(0, 0, 0, 0);
+		if (FontMerge::g_skipped) {
+			spdlog::info("Interface: {} of the larger sizes left without the letters beyond Latin-1, to keep the font atlas within the graphics card's limit", FontMerge::g_skipped);
+		}
 		spdlog::info("Interface: stage x{:.3f} on {:.0f}x{:.0f}, fonts {}; {} letters beyond Latin-1 in the spells' names", g_k, g_w, g_h,
 			std::filesystem::exists(ours + "BarlowCondensed-Regular.ttf", ec) ? "ours" : "Windows'", extra.size());
 	}
