@@ -2,6 +2,7 @@
 // Copyright (C) 2026 evodube. GPL-3.0 (LICENSE.txt).
 #include "Audio.h"
 #include "Config.h"
+#include "Overlay.h"
 #include "../music/Band.h"
 
 #define MINIMP3_IMPLEMENTATION
@@ -92,7 +93,7 @@ namespace Audio
 				mp3dec_t           dec;
 				mp3dec_file_info_t info{};
 				if (mp3dec_load_buf(&dec, raw.data(), raw.size(), &info, nullptr, nullptr) || !info.samples || !info.buffer) {
-					spdlog::warn("Audio: couldn't read {}", e.path().string());
+					spdlog::warn("Audio: couldn't read {}", Overlay::ToUtf8(e.path().wstring()));
 					continue;
 				}
 				std::vector<std::int16_t> pcm(info.samples / std::max(1, info.channels));

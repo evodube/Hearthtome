@@ -859,7 +859,7 @@ namespace Rite
 	void Offer(const Tome::Read& a_read)
 	{
 		std::lock_guard lk(g_mtx);
-		if (!Config::Get().enabled) {
+		if (!Config::Get().enabled || Overlay::Broken()) {  // (or drawing the rite crashed earlier: not tried again until a restart)
 			Tome::TeachAsGame(a_read);
 			return;
 		}
@@ -967,7 +967,12 @@ namespace Rite
 		if (g_phase == Phase::Idle) {
 			return;
 		}
-		HandleInput();
+		if (SteamOverlay::Open() || !Overlay::GameFocused()) {
+			Overlay::TakePresses();
+			Overlay::TakeKeys();  // (typed into the Steam overlay, not here: a chat's Enter would answer the pause's buttons)
+		} else {
+			HandleInput();
+		}
 		if (g_phase == Phase::Rite && !g_paused) {
 			Update(dt);
 		}

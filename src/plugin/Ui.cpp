@@ -259,10 +259,52 @@ namespace Ui
 		F.m20 = load("BarlowCondensed-Medium.ttf", "arialn.ttf", 20);
 		F.m26 = load("BarlowCondensed-Medium.ttf", "arialn.ttf", 26);
 		ImFont* any = F.r17 ? F.r17 : io.Fonts->AddFontDefault();
-		for (ImFont** f : { &F.l17, &F.l19, &F.l64, &F.r14, &F.r15, &F.r17, &F.r20, &F.r22, &F.r24, &F.r30, &F.r40, &F.r46, &F.r52, &F.m20, &F.m26 }) {
+		ImFont** const own[] = { &F.l17, &F.l19, &F.l64, &F.r14, &F.r15, &F.r17, &F.r20, &F.r22, &F.r24, &F.r30, &F.r40, &F.r46, &F.r52, &F.m20, &F.m26 };
+		for (ImFont** f : own) {
 			if (!*f) {
 				*f = any;
 			}
+		}
+		// Letters a size went without (too many to build at it) are drawn from the nearest size that has them, stretched: a
+		// little soft, but there, not a row of question marks.
+		int borrowed = 0;
+		if (io.Fonts->Build()) {
+			const auto& want = extra;
+			std::vector<std::pair<ImFont*, std::vector<std::pair<ImFont*, ImWchar>>>> gaps;
+			for (ImFont** f : own) {
+				if (std::any_of(gaps.begin(), gaps.end(), [&](const auto& g) { return g.first == *f; })) {
+					continue;
+				}
+				gaps.push_back({ *f, {} });
+				for (const ImWchar c : want) {
+					if ((*f)->FindGlyphNoFallback(c)) {
+						continue;
+					}
+					ImFont* from = nullptr;
+					for (ImFont** o : own) {
+						if ((*o)->FindGlyphNoFallback(c) && (!from || std::abs((*o)->FontSize - (*f)->FontSize) < std::abs(from->FontSize - (*f)->FontSize))) {
+							from = *o;
+						}
+					}
+					if (from) {
+						gaps.back().second.emplace_back(from, c);
+					}
+				}
+			}
+			// (each lender looked up above, before any was lent: a borrowed one is never lent on)
+			for (auto& [f, list] : gaps) {
+				for (const auto& [from, c] : list) {
+					const ImFontGlyph g = *from->FindGlyphNoFallback(c);
+					const float       k = f->FontSize / from->FontSize;
+					f->AddGlyph(nullptr, c, g.X0 * k, g.Y0 * k, g.X1 * k, g.Y1 * k, g.U0, g.V0, g.U1, g.V1, g.AdvanceX * k);
+					++borrowed;
+				}
+				if (!list.empty()) {
+					f->BuildLookupTable();
+				}
+			}
+		} else {
+			spdlog::error("Interface: the fonts couldn't be built");
 		}
 		io.FontDefault = F.r17;
 		auto& st = ImGui::GetStyle();
@@ -270,8 +312,8 @@ namespace Ui
 		st.WindowBorderSize = 0.0f;
 		st.WindowPadding = ImVec2(0, 0);
 		st.Colors[ImGuiCol_WindowBg] = ImVec4(0, 0, 0, 0);
-		if (FontMerge::g_skipped) {
-			spdlog::info("Interface: {} of the larger sizes left without the letters beyond Latin-1, to keep the font atlas within the graphics card's limit", FontMerge::g_skipped);
+		if (borrowed) {
+			spdlog::info("Interface: {} letters at the larger sizes drawn from a smaller size's, to keep the font atlas within the graphics card's limit", borrowed);
 		}
 		spdlog::info("Interface: stage x{:.3f} on {:.0f}x{:.0f}, fonts {}; {} letters beyond Latin-1 in the spells' names", g_k, g_w, g_h,
 			std::filesystem::exists(ours + "BarlowCondensed-Regular.ttf", ec) ? "ours" : "Windows'", extra.size());
